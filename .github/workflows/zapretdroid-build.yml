@@ -1,4 +1,4 @@
-name: Freedom Connect Android
+name: Freedom Connect Android # rebuild after manifest patch correction
 on:
   push:
     branches: ["main", "zapretdroid-core-rebuild"]
