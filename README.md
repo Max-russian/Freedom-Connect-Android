@@ -27,3 +27,15 @@ GitHub Actions checks out the pinned upstream commit, including native submodule
 `scripts/patch_upstream.py`, builds the debug APK, and uploads the artifact.
 
 Upstream source and GPL-3.0 license: https://github.com/barkeser2002/BarisKeser-ByeDPI
+
+
+## Russian public VPN server profiles
+
+The app can fetch the current Russian OpenVPN profile list from the VPN Gate public
+catalog and share a selected `.ovpn` profile with an installed OpenVPN client.
+This is a profile discovery/import handoff only: it does **not** embed an OpenVPN
+engine into Freedom Connect, and Android permits only one active `VpnService`
+at a time. Stop the local ByeDPI tunnel before connecting with a separate OpenVPN
+client. VPN Gate nodes are volunteer-operated, may disappear without notice, and
+the catalog ping is not a measurement from the user's phone. The catalog does
+not guarantee a server city or proximity to Stavropol.
