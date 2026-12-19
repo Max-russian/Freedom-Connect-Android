@@ -132,10 +132,10 @@ ru = {
     "split_empty": "Приложения не найдены",
     "st_title": "Автоподбор стратегии",
     "st_summary": "Найти самый быстрый рабочий вариант",
-    "st_hint": "Проверка трёх стратегий занимает примерно пять секунд. Укажи сайт, который не открывается. Проверка выполняется через локальный прокси.",
+    "st_hint": "Проверяется до 15 вариантов по очереди. Укажи сайт, который не открывается. Время зависит от сети и тайм-аутов.",
     "st_host_hint": "Сайт для проверки",
     "st_host_required": "Укажи адрес сайта",
-    "st_start": "Проверить (≈5 секунд)",
+    "st_start": "Проверить до 15 стратегий",
     "st_stop": "Остановить проверку",
     "st_blocked": "Сначала отключи соединение",
     "st_idle": "Готово к проверке",
@@ -200,8 +200,8 @@ en_path = "app/src/main/res/values-en/strings.xml"
 replace_string(en_path, "app_name", "Freedom Connect")
 replace_string(en_path, "notification_title", "Freedom Connect")
 replace_string(en_path, "about_engine", "DPI engine: ByeDPI v0.17.3")
-replace_string(en_path, "st_hint", "The three-strategy test takes about five seconds. Enter a site that does not open. Tests run through the local proxy.")
-replace_string(en_path, "st_start", "Test (about 5 seconds)")
+replace_string(en_path, "st_hint", "Up to 15 variants are tested one by one. Enter a site that does not open. Duration depends on network response and timeouts.")
+replace_string(en_path, "st_start", "Test up to 15 strategies")
 
 # Replace ByeDPI wordmarks with the Freedom Connect name while retaining the upstream shield artwork.
 main_layout = root / "app/src/main/res/layout/activity_main.xml"
@@ -247,10 +247,36 @@ settings_layout_path.write_text(settings_layout, encoding="utf-8")
 # The auto strategy tester is kept short and network-agnostic rather than using ISP presets for Turkey.
 test_activity_path = root / "app/src/main/java/com/bariskeser/byedpi/activities/StrategyTestActivity.kt"
 activity = test_activity_path.read_text(encoding="utf-8")
+strategy_list = """        private val EXTRA_ARGS = listOf(
+            "--disorder 1",
+            "--split 1 --disorder 3+s",
+            "--fake -1 --ttl 8",
+            "--fake -1 --ttl 10",
+            "--fake -1 --ttl 5",
+            "--tlsrec 3+s --auto=torst --timeout 3",
+            "--disorder 1 --tlsrec 3+s",
+            "--split 1+s",
+            "--split 1 --disorder 3",
+            "--oob 3+s",
+            "--disoob 3+s --disorder 7",
+            "--split 1 --tlsrec 3+s",
+            "--disorder 1 --auto=torst --tlsrec 3+s",
+            "--fake -1 --ttl 8 --auto=torst --fake -1 --ttl 5",
+            "--split 1 --disorder 3+s --auto=torst --tlsrec 3+s",
+        )"""
+activity, count = re.subn(
+    r"        private val EXTRA_ARGS = listOf\\(.*?\\n        \\)",
+    lambda _: strategy_list,
+    activity,
+    count=1,
+    flags=re.S,
+)
+if count != 1:
+    raise SystemExit("Could not expand the upstream strategy list")
 activity, count = re.subn(
     r'    private fun buildCandidates\(\): List<StrategyCandidate> \{.*?\n    \}\n\n    /\*\* Formats the numbered fallback name',
     '''    private fun buildCandidates(): List<StrategyCandidate> =
-        EXTRA_ARGS.take(5).mapIndexed { index, args ->
+        EXTRA_ARGS.take(15).mapIndexed { index, args ->
             StrategyCandidate(name = extraStrategyName(index + 1), args = args)
         }
 
