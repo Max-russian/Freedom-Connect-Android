@@ -184,7 +184,7 @@ replace_string(en_path, "st_start", "Test (about 5 seconds)")
 main_layout = root / "app/src/main/res/layout/activity_main.xml"
 layout = main_layout.read_text(encoding="utf-8")
 layout, count = re.subn(
-    r'<ImageView\b(?:(?!</ImageView>).)*android:src="@drawable/wordmark_byedpi"\s*/>',
+    r'<ImageView\b[^>]*android:src="@drawable/wordmark_byedpi"[^>]*/>',
     '''<TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
