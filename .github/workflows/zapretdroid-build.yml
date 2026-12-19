@@ -17,8 +17,8 @@ jobs:
     timeout-minutes: 45
     env:
       ZAPRET_COMMIT: 68e90ec7857a37e7777e33d19660539b1cb39822
-      APP_VERSION_CODE: "10205"
-      APP_VERSION_NAME: "1.2.5"
+      APP_VERSION_CODE: "10206"
+      APP_VERSION_NAME: "1.2.6"
     steps:
       - name: Checkout Freedom Connect
         uses: actions/checkout@v4
@@ -54,7 +54,7 @@ jobs:
       - name: Upload Freedom Connect APK
         uses: actions/upload-artifact@v4
         with:
-          name: Freedom-Connect-1.2.5-ARM64-Universal
+          name: Freedom-Connect-1.2.6-ARM64-Universal
           path: build-source/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
