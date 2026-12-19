@@ -336,7 +336,7 @@ select = select_path.read_text(encoding="utf-8")
 select = select.replace("getSplitExcludedApps", "getSplitIncludedApps")
 select = select.replace("setSplitExcludedApps", "setSplitIncludedApps")
 select = select.replace("excludedPackages", "includedPackages")
-select = select.replace("val excluded: Boolean", "val included: Boolean")
+select = select.replace("excluded: Boolean", "included: Boolean")
 select = select.replace("if (excluded)", "if (included)")
 select = select.replace("toggle.isChecked = app.packageName in includedPackages", "toggle.isChecked = app.packageName in includedPackages")
 select = select.replace(
