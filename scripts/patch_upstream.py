@@ -70,4 +70,14 @@ for old, new in colors.items():
 
 # Disable the upstream project's self-update channel in this derivative build.
 # Releases are distributed only from the Freedom Connect repository.
-print("Freedom Connect branding applied to the pinned dual-module Android source.")
+
+# Start with all three requested services selected on a fresh installation.
+# Telegram uses its independent MTProto/WS module; YouTube and Discord use ByeByeDPI.
+replace_once("app/src/main/java/com/amurcanov/tgwsproxy/ServiceSelection.kt",
+             "internal data class ServiceSelection(val telegram: Boolean = true, val youtube: Boolean = false, val discord: Boolean = false)",
+             "internal data class ServiceSelection(val telegram: Boolean = true, val youtube: Boolean = true, val discord: Boolean = true)")
+replace_once("app/src/main/java/com/amurcanov/tgwsproxy/ServiceSelection.kt",
+             'val bits = prefs.getInt("selected", 1)',
+             'val bits = prefs.getInt("selected", 7)')
+
+print("Freedom Connect branding and all-three-services defaults applied to the pinned dual-module Android source.")
