@@ -110,12 +110,16 @@ patch_test("app/src/test/java/com/amurcanov/tgwsproxy/ui/HomePowerPlanTest.kt", 
 patch_test("app/src/test/java/com/amurcanov/tgwsproxy/ui/DualModuleControlsTest.kt", [
     ("ServiceSelection()", "ServiceSelection(telegram = true, youtube = false, discord = false)"),
     ('"ByeBye TGWS Proxy"', '"Freedom Connect"'),
+    ('"by derigava_█"', '"LOCAL DPI / MTProto"'),
 ])
 patch_test("app/src/test/java/com/amurcanov/tgwsproxy/ui/ProductHeaderTest.kt", [
     ('"ByeBye TGWS Proxy"', '"Freedom Connect"'),
+    ('"by derigava_█"', '"LOCAL DPI / MTProto"'),
 ])
 patch_test("app/src/test/java/com/amurcanov/tgwsproxy/ui/dpi/RepairWizardTest.kt", [
     ("showTelegramFallback(ServiceSelection(),", "showTelegramFallback(ServiceSelection(telegram = true, youtube = false, discord = false),"),
+    ("ServiceSelection(telegram = false, youtube = true)", "ServiceSelection(telegram = false, youtube = true, discord = false)"),
+    ("ServiceSelection(telegram = true, youtube = false)", "ServiceSelection(telegram = true, youtube = false, discord = false)"),
 ])
 
 print("Freedom Connect branding and all-three-services defaults applied to the pinned dual-module Android source.")
