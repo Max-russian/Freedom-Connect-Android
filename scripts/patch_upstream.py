@@ -1556,3 +1556,137 @@ if "binding.strategyTestButton.setOnClickListener" not in main_activity:
 main_activity_path.write_text(main_activity, encoding="utf-8")
 
 print("Applied Freedom Connect modern Beeline interface and three-service strategy testing.")
+
+
+# Final reliability and visual pass: choose the best partial result, not only
+# candidates that pass all three services, and apply a black/purple identity.
+tester_path = root / "app/src/main/java/com/bariskeser/byedpi/core/StrategyTester.kt"
+tester = tester_path.read_text(encoding="utf-8")
+tester = tester.replace(
+    '    val details: String = "",
+)',
+    '    val details: String = "",
+    val successCount: Int = 0,
+)',
+    1,
+)
+tester = tester.replace(
+    'outcome = if (successful.size == targets.size) StrategyOutcome.Success else StrategyOutcome.Failed,',
+    'outcome = if (successful.isNotEmpty()) StrategyOutcome.Success else StrategyOutcome.Failed,',
+    1,
+)
+tester = tester.replace(
+    '            details = details,\n        )',
+    '            details = details,\n            successCount = successful.size,\n        )',
+    1,
+)
+tester = tester.replace('Probe(target, code in 200..499, elapsedMs)', 'Probe(target, code in 200..399, elapsedMs)', 1)
+tester_path.write_text(tester, encoding="utf-8")
+
+view_model_path = root / "app/src/main/java/com/bariskeser/byedpi/activities/StrategyTestViewModel.kt"
+view_model = view_model_path.read_text(encoding="utf-8")
+old_best = '''    private fun bestIndex(results: List<StrategyResult?>): Int? =
+        results.indices
+            .filter { results[it]?.outcome == StrategyOutcome.Success }
+            .minByOrNull { results[it]?.latencyMs ?: Long.MAX_VALUE }'''
+new_best = '''    private fun bestIndex(results: List<StrategyResult?>): Int? =
+        results.indices
+            .filter { (results[it]?.successCount ?: 0) > 0 }
+            .sortedWith(
+                compareByDescending<Int> { results[it]?.successCount ?: 0 }
+                    .thenBy { results[it]?.latencyMs ?: Long.MAX_VALUE }
+            )
+            .firstOrNull()'''
+if old_best not in view_model:
+    raise SystemExit("Could not locate best strategy selector in ViewModel")
+view_model = view_model.replace(old_best, new_best, 1)
+view_model_path.write_text(view_model, encoding="utf-8")
+
+# Use near-black surfaces and a vivid violet accent throughout the existing UI.
+colors_path = root / "app/src/main/res/values/colors.xml"
+colors_xml = colors_path.read_text(encoding="utf-8")
+purple_colors = {
+    "th_bg": "#FF050509",
+    "th_surface": "#FF101018",
+    "th_surface2": "#FF171322",
+    "th_connected_button": "#FF21152E",
+    "th_text1": "#FFF8F5FF",
+    "th_text2": "#FFB8AFC7",
+    "th_text3": "#FF756B85",
+    "th_red": "#FF8E35E8",
+    "th_red_soft": "#FFD2A7FF",
+    "th_brass": "#FFB45CFF",
+    "th_green": "#FFB45CFF",
+    "th_hairline": "#3DB45CFF",
+}
+for name, value in purple_colors.items():
+    pattern = rf'(<color name="{re.escape(name)}">).*?(</color>)'
+    colors_xml, count = re.subn(
+        pattern,
+        lambda m, v=value: m.group(1) + v + m.group(2),
+        colors_xml,
+        count=1,
+        flags=re.S,
+    )
+    if count != 1:
+        raise SystemExit(f"Could not set purple theme color {name}")
+colors_path.write_text(colors_xml, encoding="utf-8")
+
+# Replace the old per-service red/blue/cyan labels with the same bright violet.
+main_layout_path = root / "app/src/main/res/layout/activity_main.xml"
+main_layout = main_layout_path.read_text(encoding="utf-8")
+for old in ['#FFFF5555', '#FF8292FF', '#FF55B9F3']:
+    main_layout = main_layout.replace(f'android:textColor="{old}"', 'android:textColor="@color/th_brass"')
+main_layout_path.write_text(main_layout, encoding="utf-8")
+
+# Add a restrained breathing glow to the main connection ring. It runs only while
+# the home activity is visible and is cancelled when the activity leaves the screen.
+main_activity_path = root / "app/src/main/java/com/bariskeser/byedpi/activities/MainActivity.kt"
+main_activity = main_activity_path.read_text(encoding="utf-8")
+if "import android.animation.ValueAnimator" not in main_activity:
+    main_activity = main_activity.replace(
+        "package com.bariskeser.byedpi.activities\n",
+        "package com.bariskeser.byedpi.activities\n\nimport android.animation.ValueAnimator\n",
+        1,
+    )
+main_activity = main_activity.replace(
+    "    private lateinit var binding: ActivityMainBinding",
+    "    private lateinit var binding: ActivityMainBinding\n    private var glowAnimator: ValueAnimator? = null",
+    1,
+)
+if "private fun startGlowAnimation()" not in main_activity:
+    marker = "    override fun onResume() {"
+    animation_methods = '''    override fun onStart() {
+        super.onStart()
+        startGlowAnimation()
+    }
+
+    override fun onStop() {
+        glowAnimator?.cancel()
+        glowAnimator = null
+        super.onStop()
+    }
+
+    private fun startGlowAnimation() {
+        if (glowAnimator?.isRunning == true) return
+        glowAnimator = ValueAnimator.ofFloat(0.58f, 1.0f).apply {
+            duration = 1800L
+            repeatMode = ValueAnimator.REVERSE
+            repeatCount = ValueAnimator.INFINITE
+            addUpdateListener { animator ->
+                val glow = animator.animatedValue as Float
+                binding.statusRing.alpha = glow
+                binding.statusRing.scaleX = 0.97f + glow * 0.045f
+                binding.statusRing.scaleY = 0.97f + glow * 0.045f
+            }
+            start()
+        }
+    }
+
+'''
+    if marker not in main_activity:
+        raise SystemExit("Could not locate MainActivity lifecycle insertion point")
+    main_activity = main_activity.replace(marker, animation_methods + marker, 1)
+main_activity_path.write_text(main_activity, encoding="utf-8")
+
+print("Applied partial-success strategy ranking, violet theme, and animated connection glow.")
