@@ -528,14 +528,7 @@ drawable.mkdir(parents=True, exist_ok=True)
 </androidx.core.widget.NestedScrollView>
 """, encoding="utf-8")
 
-# Use the new matching launcher emblem on Android home screen.
-replace("app/src/main/AndroidManifest.xml",
-'''        android:icon="@mipmap/ic_launcher"
-        android:label="@string/app_name"
-        android:roundIcon="@mipmap/ic_launcher_round"''',
-'''        android:icon="@mipmap/ic_launcher"
-        android:label="@string/app_name"
-        android:roundIcon="@mipmap/ic_launcher"''')
+# Manifest launcher resources are switched in the branding patch above.
 
 # Refresh notification brand.
 replace("app/src/main/java/com/zapret/droid/service/ZapretVpnService.kt",
