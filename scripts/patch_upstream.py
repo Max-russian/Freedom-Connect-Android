@@ -168,7 +168,7 @@ if "fun selectAllServicesEnablesTelegramYouTubeAndDiscord()" not in test_data:
     test_data = test_data.rstrip()
     if not test_data.endswith("}"):
         raise SystemExit("Unexpected test file ending")
-    test_data = test_data[:-1] + bulk_test + "}\\n"
+    test_data = test_data[:-1] + bulk_test + "}\n"
     controls_test.write_text(test_data, encoding="utf-8")
 
 print("Freedom Connect branding, onboarding controls and service-selection tests applied to the pinned dual-module Android source.")
