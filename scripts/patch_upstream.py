@@ -265,7 +265,7 @@ strategy_list = """        private val EXTRA_ARGS = listOf(
             "--split 1 --disorder 3+s --auto=torst --tlsrec 3+s",
         )"""
 activity, count = re.subn(
-    r"        private val EXTRA_ARGS = listOf[(][\\s\\S]*?        [)]",
+    r"        private val EXTRA_ARGS = listOf[(](?s:.*?)        [)]",
     lambda _: strategy_list,
     activity,
     count=1,
