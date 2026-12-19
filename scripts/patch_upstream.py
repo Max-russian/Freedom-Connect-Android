@@ -147,4 +147,28 @@ patch_test("app/src/test/java/com/amurcanov/tgwsproxy/ui/dpi/RepairWizardTest.kt
     ("ServiceSelection(telegram = true, youtube = false)", "ServiceSelection(telegram = true, youtube = false, discord = false)"),
 ])
 
-print("Freedom Connect branding and all-three-services defaults applied to the pinned dual-module Android source.")
+# The bulk action is a real state change, not decorative UI.
+controls_test = root / "app/src/test/java/com/amurcanov/tgwsproxy/ui/DualModuleControlsTest.kt"
+test_data = controls_test.read_text(encoding="utf-8")
+bulk_test = '''
+    @Test
+    fun selectAllServicesEnablesTelegramYouTubeAndDiscord() {
+        var selection = com.amurcanov.tgwsproxy.ServiceSelection(telegram = false, youtube = false, discord = false)
+        composeRule.setContent {
+            var current by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(selection) }
+            TgWsProxyTheme {
+                DualModuleControls(current, { current = it; selection = it }, CursorVisualState.Off, "Offline", "Start", {}, false, false, false, {})
+            }
+        }
+        composeRule.onNodeWithText("Select all services").performClick()
+        assertEquals(com.amurcanov.tgwsproxy.ServiceSelection(telegram = true, youtube = true, discord = true), selection)
+    }
+'''
+if "fun selectAllServicesEnablesTelegramYouTubeAndDiscord()" not in test_data:
+    test_data = test_data.rstrip()
+    if not test_data.endswith("}"):
+        raise SystemExit("Unexpected test file ending")
+    test_data = test_data[:-1] + bulk_test + "}\\n"
+    controls_test.write_text(test_data, encoding="utf-8")
+
+print("Freedom Connect branding, onboarding controls and service-selection tests applied to the pinned dual-module Android source.")
