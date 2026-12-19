@@ -750,3 +750,214 @@ main_activity = main_activity.replace(method_anchor, diagnostics_method + method
 main_activity_path.write_text(main_activity, encoding="utf-8")
 
 print("Patched ByeDPI v0.17.3 source for Freedom Connect.")
+
+
+# Final integration fixes: Telegram-friendly tunnel MTU/IPv6, honest latency labels,
+# and a refreshed dark interface. These run after all upstream files are generated.
+vpn_service_path = root / "app/src/main/java/com/bariskeser/byedpi/services/ByeDpiVpnService.kt"
+vpn_service = vpn_service_path.read_text(encoding="utf-8")
+vpn_service = vpn_service.replace("mtu: 8500", "mtu: 1400")
+vpn_service = vpn_service.replace(
+    'getBoolean("ipv6_enable", false)',
+    'getBoolean("ipv6_enable", true)',
+)
+vpn_service = vpn_service.replace(
+    '''        if (dns.isNotBlank()) {
+            builder.addDnsServer(dns)
+        }''',
+    '''        if (dns.isNotBlank()) {
+            builder.addDnsServer(dns)
+        }
+        if (dns != "8.8.8.8") {
+            builder.addDnsServer("8.8.8.8")
+        }''',
+    1,
+)
+vpn_service_path.write_text(vpn_service, encoding="utf-8")
+
+settings_path = root / "app/src/main/res/xml/main_settings.xml"
+settings_xml = settings_path.read_text(encoding="utf-8")
+settings_xml = settings_xml.replace(
+    '''android:key="ipv6_enable"
+            android:icon="@drawable/ic_pref_ipv6"
+            android:title="@string/ipv6_setting"
+            android:defaultValue="false"''',
+    '''android:key="ipv6_enable"
+            android:icon="@drawable/ic_pref_ipv6"
+            android:title="@string/ipv6_setting"
+            android:defaultValue="true"''',
+    1,
+)
+settings_path.write_text(settings_xml, encoding="utf-8")
+
+main_activity_path = root / "app/src/main/java/com/bariskeser/byedpi/activities/MainActivity.kt"
+main_activity = main_activity_path.read_text(encoding="utf-8")
+main_activity = main_activity.replace(
+    '''        val appPreferences = getPreferences()
+        if (!appPreferences.contains("split_included_apps"))''',
+    '''        val appPreferences = getPreferences()
+        if (!appPreferences.getBoolean("ipv6_route_migration_v1", false)) {
+            appPreferences.edit()
+                .putBoolean("ipv6_enable", true)
+                .putBoolean("ipv6_route_migration_v1", true)
+                .apply()
+        }
+        if (!appPreferences.contains("split_included_apps"))''',
+    1,
+)
+auto_launch_block = '''        // On a fresh app launch, find and apply the fastest successful Telegram-compatible
+        // candidate before the user starts the VPN. Never interrupt an already-running VPN.
+        if (savedInstanceState == null && appStatus.first == AppStatus.Halted) {
+            binding.root.post {
+                startActivity(
+                    Intent(this, StrategyTestActivity::class.java)
+                        .putExtra("auto_apply", true)
+                )
+            }
+        }
+
+'''
+main_activity = main_activity.replace(auto_launch_block, "", 1)
+main_activity_path.write_text(main_activity, encoding="utf-8")
+
+tester_path = root / "app/src/main/java/com/bariskeser/byedpi/core/StrategyTester.kt"
+tester = tester_path.read_text(encoding="utf-8")
+tester = tester.replace(
+    '''            conn.connectTimeout = CONNECT_TIMEOUT_MS
+            conn.readTimeout = READ_TIMEOUT_MS
+            conn.useCaches = false''',
+    '''            conn.connectTimeout = CONNECT_TIMEOUT_MS
+            conn.readTimeout = READ_TIMEOUT_MS
+            conn.requestMethod = "HEAD"
+            conn.useCaches = false''',
+    1,
+)
+tester_path.write_text(tester, encoding="utf-8")
+
+# The number is a measured HTTPS response time, not an ICMP ping. Never fake-cap it at 300ms.
+strings_path = root / "app/src/main/res/values/strings.xml"
+strings_xml = strings_path.read_text(encoding="utf-8")
+strings_xml = strings_xml.replace(
+    '<string name="st_latency">%1$d мс</string>',
+    '<string name="st_latency">Ответ: %1$d мс</string>',
+    1,
+)
+strings_xml = strings_xml.replace(
+    'Проверяется до 15 вариантов по очереди. Укажи сайт, который не открывается. Время зависит от сети и тайм-аутов.',
+    'Проверяется до 15 вариантов. Цель — до 300 мс. Это время ответа сайта через прокси, а не ICMP-пинг; приложение не может искусственно уменьшить задержку сети.',
+    1,
+)
+strings_path.write_text(strings_xml, encoding="utf-8")
+
+en_strings_path = root / "app/src/main/res/values-en/strings.xml"
+en_strings_xml = en_strings_path.read_text(encoding="utf-8")
+en_strings_xml = en_strings_xml.replace(
+    '<string name="st_latency">%1$d ms</string>',
+    '<string name="st_latency">Response: %1$d ms</string>',
+    1,
+)
+en_strings_xml = en_strings_xml.replace(
+    'Up to 15 variants are tested one by one. Enter a site that does not open. Duration depends on network response and timeouts.',
+    'Up to 15 variants are tested. Target: 300 ms or less. This is website response time through the proxy, not ICMP ping; the app cannot artificially reduce network latency.',
+    1,
+)
+en_strings_path.write_text(en_strings_xml, encoding="utf-8")
+
+strategy_activity_path = root / "app/src/main/java/com/bariskeser/byedpi/activities/StrategyTestActivity.kt"
+strategy_activity = strategy_activity_path.read_text(encoding="utf-8")
+strategy_activity = strategy_activity.replace(
+    '''                StrategyOutcome.Success -> setResultText(
+                    item,
+                    getString(R.string.st_latency, result.latencyMs ?: 0L),
+                    R.color.th_green,
+                )''',
+    '''                StrategyOutcome.Success -> {
+                    val measuredMs = result.latencyMs ?: 0L
+                    val latencyColor = if (measuredMs <= 300L) R.color.th_green else R.color.th_brass
+                    setResultText(
+                        item,
+                        getString(R.string.st_latency, measuredMs),
+                        latencyColor,
+                    )
+                }''',
+    1,
+)
+strategy_activity_path.write_text(strategy_activity, encoding="utf-8")
+
+diagnostics_path = root / "app/src/main/java/com/bariskeser/byedpi/activities/ConnectionDiagnostics.kt"
+diagnostics = diagnostics_path.read_text(encoding="utf-8")
+diagnostics = diagnostics.replace(
+    'Target("Telegram web", "https://telegram.org/"),\n        Target("Telegram links", "https://t.me/"),\n        Target("Telegram API docs", "https://core.telegram.org/")',
+    'Target("Telegram website (not MTProto)", "https://telegram.org/"),\n        Target("Telegram links (not MTProto)", "https://t.me/")',
+    1,
+)
+diagnostics_path.write_text(diagnostics, encoding="utf-8")
+
+# Contemporary navy/blue/mint dark palette.
+colors_path = root / "app/src/main/res/values/colors.xml"
+colors_xml = colors_path.read_text(encoding="utf-8")
+for old_color, new_color in [
+    ("#FF08090D", "#FF080D18"),
+    ("#FF121318", "#FF111B2B"),
+    ("#FF15161C", "#FF162238"),
+    ("#FF16171D", "#FF15243A"),
+    ("#FFF4F5F7", "#FFF4F7FC"),
+    ("#FFA7AEBB", "#FFB4C2D6"),
+    ("#FF6B7280", "#FF71829C"),
+    ("#FFFF453A", "#FF3B82F6"),
+    ("#FFFF9D92", "#FF93C5FD"),
+    ("#FFC8A45A", "#FF5EEAD4"),
+    ("#FF1ED760", "#FF34D399"),
+    ("#17FFFFFF", "#263B5A"),
+]:
+    colors_xml = colors_xml.replace(old_color, new_color)
+colors_path.write_text(colors_xml, encoding="utf-8")
+
+# Brand lockup with the app shield and a concise engine descriptor.
+main_layout_path = root / "app/src/main/res/layout/activity_main.xml"
+main_layout = main_layout_path.read_text(encoding="utf-8")
+old_header = '''<TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/app_name"
+                    android:textSize="24sp"
+                    android:textStyle="bold"
+                    android:letterSpacing="0.04"
+                    android:textColor="@color/th_text1" />'''
+new_header = '''<LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+                    <ImageView
+                        android:layout_width="42dp"
+                        android:layout_height="42dp"
+                        android:contentDescription="@string/app_name"
+                        android:src="@drawable/ic_logo_shield" />
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:orientation="vertical">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/app_name"
+                            android:textSize="22sp"
+                            android:textStyle="bold"
+                            android:letterSpacing="0.02"
+                            android:textColor="@color/th_text1" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="LOCAL DPI TUNNEL"
+                            android:textSize="10sp"
+                            android:letterSpacing="0.16"
+                            android:textColor="@color/th_brass" />
+                    </LinearLayout>
+                </LinearLayout>'''
+if old_header in main_layout:
+    main_layout = main_layout.replace(old_header, new_header, 1)
+main_layout_path.write_text(main_layout, encoding="utf-8")
+
+print("Applied final Telegram, latency and interface fixes.")
