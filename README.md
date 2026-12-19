@@ -1,29 +1,28 @@
 # Freedom Connect
 
-Android DPI-circumvention client build for devices without root access.
+Android no-root DPI-circumvention client. The build is based on the GPL-3.0
+[BarisKeser-ByeDPI project](https://github.com/barkeser2002/BarisKeser-ByeDPI),
+which bundles the ByeDPI **v0.17.3** native engine and Android VPN/TUN integration.
 
-## Current implementation
+## Included
 
-The APK is built from the open-source [ByeDPIAndroid](https://github.com/dovecoteescapee/ByeDPIAndroid) project and its native dependencies:
+- Local ByeDPI SOCKS5 engine; no remote VPN server.
+- Android `VpnService` + `hev-socks5-tunnel`.
+- Per-app tunnel exclusions (choose which apps bypass the local tunnel).
+- Automatic strategy testing with three general-purpose candidates.
+- Test target defaults to `discord.com`; the user can change it to another site.
+- Strategy checks use bounded connection/read timeouts and aim for about five seconds.
 
-- ByeDPI local SOCKS proxy for DPI desynchronization.
-- hev-socks5-tunnel to connect Android's local VPN/TUN interface to the proxy.
-- No remote VPN server; traffic processing is local on the device.
-- A 5-second parallel connectivity check for Discord, YouTube and Telegram, sent through the local SOCKS proxy.
+## Important limits
 
-The Android VPN permission is required. Root and Shizuku are not required.
+- This is not the Zapret2 NFQUEUE kernel engine. On unrooted Android, the app uses a userspace VPN/TUN path.
+- A five-second strategy probe is a quick diagnostic, not a guarantee. A provider may block the target, DNS, UDP, or other service endpoints independently.
+- No single DPI strategy is fastest or effective on every network. The tester selects the lowest-latency candidate that gets a response.
+- The tunnel does not encrypt traffic or hide the device's public IP. It does not use a remote VPN server.
 
-## Important limitations
+## Build
 
-- This is not the Zapret2 NFQUEUE kernel engine. Android's unrooted application sandbox cannot attach NFQUEUE rules to the system firewall. The app uses a VPN/TUN userspace architecture instead.
-- No DPI strategy works on every ISP. The five-second test reports whether the selected endpoints respond through the local proxy; it does not guarantee that all features of each service work.
-- The current upstream VPN mode routes device traffic through the local tunnel. Per-app selection from the earlier prototype has not yet been wired into the upstream VPN service.
-- The test is an endpoint reachability check, not a speed benchmark.
+GitHub Actions checks out the pinned upstream commit, including native submodules, applies
+`scripts/patch_upstream.py`, builds the debug APK, and uploads the artifact.
 
-## Build and source
-
-GitHub Actions checks out the upstream source with its Git submodules, applies the branding and diagnostics patch in `scripts/patch_upstream.py`, builds the debug APK, and uploads it as an artifact.
-
-Upstream project: https://github.com/dovecoteescapee/ByeDPIAndroid
-
-The upstream Android application is GPL-3.0 licensed. Its source and license are retained in the build checkout. Native submodules retain their own licenses and notices.
+Upstream source and GPL-3.0 license: https://github.com/barkeser2002/BarisKeser-ByeDPI
