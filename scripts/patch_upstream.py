@@ -49,16 +49,16 @@ replace_string("app/src/main/res/values/strings.xml", "app_byline", "LOCAL DPI /
 # Make the first-run path understandable in Russian and keep a one-tap way to
 # enable all requested services, including installations with an old saved mask.
 replace_string("app/src/main/res/values-ru/strings.xml", "apply_in_telegram", "Подключить Telegram")
-replace_string("app/src/main/res/values-ru/strings.xml", "home_tg_subtitle", "Отдельный прокси. После запуска нажми «Подключить Telegram».")
-replace_string("app/src/main/res/values-ru/strings.xml", "home_vpn_subtitle", "Работает через VPN Freedom Connect. Другой VPN нужно отключить.")
-replace_string("app/src/main/res/values-ru/strings.xml", "home_vpn_selection_warning", "YouTube и Discord работают через системный VPN. Отключи другой VPN перед запуском.")
+replace_string("app/src/main/res/values-ru/home_strings.xml", "home_tg_subtitle", "Отдельный прокси. После запуска нажми «Подключить Telegram».")
+replace_string("app/src/main/res/values-ru/home_strings.xml", "home_vpn_subtitle", "Работает через VPN Freedom Connect. Другой VPN нужно отключить.")
+replace_string("app/src/main/res/values-ru/home_strings.xml", "home_vpn_selection_warning", "YouTube и Discord работают через системный VPN. Отключи другой VPN перед запуском.")
 replace_string("app/src/main/res/values/strings.xml", "apply_in_telegram", "Connect Telegram")
-replace_string("app/src/main/res/values/strings.xml", "home_tg_subtitle", "Separate proxy. After starting, tap Connect Telegram.")
-replace_string("app/src/main/res/values/strings.xml", "home_vpn_subtitle", "Uses Freedom Connect VPN. Turn off any other VPN first.")
+replace_string("app/src/main/res/values/home_strings.xml", "home_tg_subtitle", "Separate proxy. After starting, tap Connect Telegram.")
+replace_string("app/src/main/res/values/home_strings.xml", "home_vpn_subtitle", "Uses Freedom Connect VPN. Turn off any other VPN first.")
 # Add a localized bulk-selection action without replacing upstream resources.
 for resource, label in (
-    ("app/src/main/res/values/strings.xml", "Select all services"),
-    ("app/src/main/res/values-ru/strings.xml", "Выбрать все три службы"),
+    ("app/src/main/res/values/home_strings.xml", "Select all services"),
+    ("app/src/main/res/values-ru/home_strings.xml", "Выбрать все три службы"),
 ):
     target = root / resource
     data = target.read_text(encoding="utf-8")
