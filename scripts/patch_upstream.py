@@ -961,3 +961,272 @@ if old_header in main_layout:
 main_layout_path.write_text(main_layout, encoding="utf-8")
 
 print("Applied final Telegram, latency and interface fixes.")
+
+
+# Russian VPN Gate catalog: fetch current Russian OpenVPN profiles and hand them
+# to an installed OpenVPN client. This is profile discovery/import, not an
+# in-process OpenVPN engine; the existing ByeDPI VpnService remains separate.
+server_catalog_path = root / "app/src/main/java/com/bariskeser/byedpi/data/VpnGateServerCatalog.kt"
+server_catalog_path.parent.mkdir(parents=True, exist_ok=True)
+server_catalog_path.write_text(r'''package com.bariskeser.byedpi.data
+
+import android.util.Base64
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
+
+data class VpnGateServer(
+    val host: String,
+    val port: Int,
+    val transport: String,
+    val catalogPingMs: Int,
+    val speedKbps: Long,
+    val profile: String,
+)
+
+object VpnGateServerCatalog {
+    private const val API = "https://www.vpngate.net/api/iphone/"
+
+    suspend fun loadRussianServers(): List<VpnGateServer> = withContext(Dispatchers.IO) {
+        val connection = (URL(API).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 8000
+            readTimeout = 12000
+            setRequestProperty("User-Agent", "FreedomConnect/1.0")
+        }
+        try {
+            val csv = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            parse(csv)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun parse(csv: String): List<VpnGateServer> {
+        val result = mutableListOf<VpnGateServer>()
+        csv.lineSequence()
+            .filter { it.isNotBlank() && !it.startsWith("#") && !it.startsWith("</") }
+            .forEach { line ->
+                val columns = parseCsvLine(line)
+                if (columns.size < 15) return@forEach
+                if (!columns[5].contains("Russian Federation", ignoreCase = true)) return@forEach
+                val encoded = columns[14].trim()
+                if (encoded.isEmpty()) return@forEach
+                val profile = runCatching {
+                    String(Base64.decode(encoded, Base64.DEFAULT), Charsets.UTF_8)
+                }.getOrNull() ?: return@forEach
+                val remote = Regex("(?m)^remote\\s+(\\S+)\\s+(\\d+)")
+                    .find(profile) ?: return@forEach
+                val proto = Regex("(?m)^proto\\s+(\\S+)")
+                    .find(profile)?.groupValues?.get(1)?.lowercase() ?: "udp"
+                val host = remote.groupValues[1]
+                val port = remote.groupValues[2].toIntOrNull() ?: return@forEach
+                val ping = columns[3].toIntOrNull() ?: 0
+                val speed = columns[4].toLongOrNull() ?: 0L
+                if (port !in 1..65535 || host.isBlank()) return@forEach
+                result += VpnGateServer(host, port, proto, ping, speed, profile)
+            }
+        return result.distinctBy { "\${it.host}:\${it.port}:\${it.transport}" }
+            .sortedWith(compareBy<VpnGateServer> { if (it.catalogPingMs > 0) it.catalogPingMs else Int.MAX_VALUE }
+                .thenByDescending { it.speedKbps })
+            .take(25)
+    }
+
+    private fun parseCsvLine(line: String): List<String> {
+        val fields = mutableListOf<String>()
+        val current = StringBuilder()
+        var quoted = false
+        var index = 0
+        while (index < line.length) {
+            val char = line[index]
+            when {
+                char == '"' && quoted && index + 1 < line.length && line[index + 1] == '"' -> {
+                    current.append('"')
+                    index++
+                }
+                char == '"' -> quoted = !quoted
+                char == ',' && !quoted -> {
+                    fields += current.toString()
+                    current.setLength(0)
+                }
+                else -> current.append(char)
+            }
+            index++
+        }
+        fields += current.toString()
+        return fields
+    }
+}
+''', encoding="utf-8")
+
+main_activity_path = root / "app/src/main/java/com/bariskeser/byedpi/activities/MainActivity.kt"
+main_activity = main_activity_path.read_text(encoding="utf-8")
+if "androidx.core.content.FileProvider" not in main_activity:
+    main_activity = main_activity.replace(
+        "import androidx.core.content.ContextCompat",
+        "import androidx.core.content.ContextCompat\nimport androidx.core.content.FileProvider",
+        1,
+    )
+if "binding.serverPicker.setOnClickListener" not in main_activity:
+    anchor = '''        binding.statusButton.setOnClickListener {'''
+    if anchor not in main_activity:
+        raise SystemExit("Could not locate main connect button listener")
+    main_activity = main_activity.replace(
+        anchor,
+        '''        binding.serverPicker.setOnClickListener { showRussianVpnServers() }
+
+''' + anchor,
+        1,
+    )
+if "private fun showRussianVpnServers()" not in main_activity:
+    anchor = '''    private fun start() {'''
+    methods = r'''    private fun showRussianVpnServers() {
+        val loading = AlertDialog.Builder(this)
+            .setTitle(R.string.server_catalog_title)
+            .setMessage(R.string.server_catalog_loading)
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        loading.show()
+        lifecycleScope.launch {
+            val servers = runCatching {
+                VpnGateServerCatalog.loadRussianServers()
+            }.getOrElse { error ->
+                loading.dismiss()
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle(R.string.server_catalog_title)
+                    .setMessage(getString(R.string.server_catalog_error, error.message ?: "network error"))
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
+                return@launch
+            }
+            loading.dismiss()
+            if (servers.isEmpty()) {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle(R.string.server_catalog_title)
+                    .setMessage(R.string.server_catalog_empty)
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
+                return@launch
+            }
+            val labels = servers.map { server ->
+                val ping = if (server.catalogPingMs > 0) "\${server.catalogPingMs} ms (каталог)" else "нет данных"
+                "\${server.host}:\${server.port} · \${server.transport.uppercase()} · $ping"
+            }.toTypedArray()
+            AlertDialog.Builder(this@MainActivity)
+                .setTitle(R.string.server_catalog_title)
+                .setMessage(R.string.server_catalog_disclaimer)
+                .setItems(labels) { _, index -> shareVpnProfile(servers[index]) }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
+    }
+
+    private fun shareVpnProfile(server: VpnGateServer) {
+        runCatching {
+            val directory = java.io.File(cacheDir, "vpn-profiles").apply { mkdirs() }
+            val profileFile = java.io.File(directory, "Russia-\${server.host.replace(Regex("[^A-Za-z0-9._-]"), "_")}.ovpn")
+            profileFile.writeText(server.profile, Charsets.UTF_8)
+            val uri = FileProvider.getUriForFile(this, "\$packageName.fileprovider", profileFile)
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "application/x-openvpn-profile"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(send, getString(R.string.server_profile_import)))
+        }.onFailure { error ->
+            Toast.makeText(this, error.message ?: getString(R.string.server_profile_failed), Toast.LENGTH_LONG).show()
+        }
+    }
+
+'''
+    if anchor not in main_activity:
+        raise SystemExit("Could not locate MainActivity start() insertion point")
+    main_activity = main_activity.replace(anchor, methods + anchor, 1)
+main_activity_path.write_text(main_activity, encoding="utf-8")
+
+main_layout_path = root / "app/src/main/res/layout/activity_main.xml"
+main_layout = main_layout_path.read_text(encoding="utf-8")
+if 'android:id="@+id/server_picker"' not in main_layout:
+    anchor = '''                <!-- Info card -->'''
+    button = '''                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/server_picker"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="18dp"
+                    android:text="@string/server_picker"
+                    android:textAllCaps="false"
+                    android:textColor="@color/th_text1"
+                    app:strokeColor="@color/th_brass"
+                    app:icon="@drawable/ic_notification"
+                    app:iconTint="@color/th_brass" />
+
+'''
+    if anchor not in main_layout:
+        raise SystemExit("Could not locate main layout info card anchor")
+    main_layout = main_layout.replace(anchor, button + anchor, 1)
+main_layout_path.write_text(main_layout, encoding="utf-8")
+
+manifest_path = root / "app/src/main/AndroidManifest.xml"
+manifest = manifest_path.read_text(encoding="utf-8")
+if "androidx.core.content.FileProvider" not in manifest:
+    provider = '''        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="\${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/freedom_connect_file_paths" />
+        </provider>
+
+'''
+    manifest = manifest.replace("    </application>", provider + "    </application>", 1)
+manifest_path.write_text(manifest, encoding="utf-8")
+
+file_paths_path = root / "app/src/main/res/xml/freedom_connect_file_paths.xml"
+file_paths_path.parent.mkdir(parents=True, exist_ok=True)
+file_paths_path.write_text('''<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <cache-path name="vpn_profiles" path="vpn-profiles/" />
+</paths>
+''', encoding="utf-8")
+
+strings_path = root / "app/src/main/res/values/strings.xml"
+strings_xml = strings_path.read_text(encoding="utf-8")
+if 'name="server_picker"' not in strings_xml:
+    strings_xml = strings_xml.replace(
+        "</resources>",
+        '''    <string name="server_picker">Российские VPN-серверы</string>
+    <string name="server_catalog_title">Российские VPN-серверы</string>
+    <string name="server_catalog_loading">Загружаю актуальный список VPN Gate…</string>
+    <string name="server_catalog_empty">Сейчас каталог не вернул подходящих российских OpenVPN-профилей. Попробуй позже.</string>
+    <string name="server_catalog_error">Не удалось загрузить список: %1$s</string>
+    <string name="server_catalog_disclaimer">Это добровольные публичные серверы. Число ms — значение из каталога, не замер с твоего телефона. Выбери сервер, чтобы передать его профиль установленному OpenVPN-клиенту. Город сервера каталог не гарантирует.</string>
+    <string name="server_profile_import">Импортировать профиль в OpenVPN</string>
+    <string name="server_profile_failed">Не удалось подготовить профиль</string>
+</resources>''',
+        1,
+    )
+strings_path.write_text(strings_xml, encoding="utf-8")
+
+en_strings_path = root / "app/src/main/res/values-en/strings.xml"
+en_xml = en_strings_path.read_text(encoding="utf-8")
+if 'name="server_picker"' not in en_xml:
+    en_xml = en_xml.replace(
+        "</resources>",
+        '''    <string name="server_picker">Russian VPN servers</string>
+    <string name="server_catalog_title">Russian VPN servers</string>
+    <string name="server_catalog_loading">Loading the current VPN Gate list…</string>
+    <string name="server_catalog_empty">No suitable Russian OpenVPN profiles were returned. Try again later.</string>
+    <string name="server_catalog_error">Could not load server list: %1$s</string>
+    <string name="server_catalog_disclaimer">These are volunteer public servers. The ms value comes from the catalog, not your phone. Select a server to share its profile with an installed OpenVPN client. The catalog does not guarantee the server city.</string>
+    <string name="server_profile_import">Import profile into OpenVPN</string>
+    <string name="server_profile_failed">Could not prepare profile</string>
+</resources>''',
+        1,
+    )
+en_strings_path.write_text(en_xml, encoding="utf-8")
+
+print("Added live Russian VPN Gate OpenVPN profile discovery and profile sharing.")
