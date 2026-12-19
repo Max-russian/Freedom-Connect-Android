@@ -46,6 +46,31 @@ for strings in (
 
 replace_string("app/src/main/res/values/strings.xml", "app_byline", "LOCAL DPI / MTProto")
 
+# Make the first-run path understandable in Russian and keep a one-tap way to
+# enable all requested services, including installations with an old saved mask.
+replace_string("app/src/main/res/values-ru/strings.xml", "apply_in_telegram", "Подключить Telegram")
+replace_string("app/src/main/res/values-ru/strings.xml", "home_tg_subtitle", "Отдельный прокси. После запуска нажми «Подключить Telegram».")
+replace_string("app/src/main/res/values-ru/strings.xml", "home_vpn_subtitle", "Работает через VPN Freedom Connect. Другой VPN нужно отключить.")
+replace_string("app/src/main/res/values-ru/strings.xml", "home_vpn_selection_warning", "YouTube и Discord работают через системный VPN. Отключи другой VPN перед запуском.")
+replace_string("app/src/main/res/values/strings.xml", "apply_in_telegram", "Connect Telegram")
+replace_string("app/src/main/res/values/strings.xml", "home_tg_subtitle", "Separate proxy. After starting, tap Connect Telegram.")
+replace_string("app/src/main/res/values/strings.xml", "home_vpn_subtitle", "Uses Freedom Connect VPN. Turn off any other VPN first.")
+# Add a localized bulk-selection action without replacing upstream resources.
+for resource, label in (
+    ("app/src/main/res/values/strings.xml", "Select all services"),
+    ("app/src/main/res/values-ru/strings.xml", "Выбрать все три службы"),
+):
+    target = root / resource
+    data = target.read_text(encoding="utf-8")
+    if 'name="home_select_all"' not in data:
+        data = data.replace("</resources>", f'    <string name="home_select_all">{label}</string>\\n</resources>')
+        target.write_text(data, encoding="utf-8")
+
+controls = "app/src/main/java/com/amurcanov/tgwsproxy/ui/DualModuleControls.kt"
+replace_once(controls,
+             '        ServiceRow(stringResource(R.string.home_discord), stringResource(R.string.home_vpn_subtitle), stringResource(R.string.home_vpn), selection.discord) { onSelectionChange(selection.copy(discord = it)) }',
+             '        ServiceRow(stringResource(R.string.home_discord), stringResource(R.string.home_vpn_subtitle), stringResource(R.string.home_vpn), selection.discord) { onSelectionChange(selection.copy(discord = it)) }\\n        if (!selection.telegram || !selection.youtube || !selection.discord) {\\n            BrandOutlineButton(\\n                text = stringResource(R.string.home_select_all),\\n                onClick = { onSelectionChange(ServiceSelection(telegram = true, youtube = true, discord = true)) },\\n                modifier = Modifier.padding(top = 4.dp)\\n            )\\n        }')
+
 # Black + vivid violet brand palette, while retaining the upstream accessible typography.
 theme = "app/src/main/java/com/amurcanov/tgwsproxy/ui/Theme.kt"
 colors = {
