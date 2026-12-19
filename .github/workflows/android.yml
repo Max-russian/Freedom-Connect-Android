@@ -1,4 +1,4 @@
-name: Android CI
+name: Freedom Connect Android
 
 on:
   push:
@@ -7,48 +7,48 @@ on:
     branches: [ "main" ]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout Freedom Connect integration
         uses: actions/checkout@v4
 
-      - name: Set up Java for Android SDK
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      # Do not request the obsolete SDK package named "tools".
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools'
 
-      - name: Install Android 29 SDK
+      - name: Install Android SDK, NDK and CMake
         run: |
           yes | sdkmanager --licenses
-          sdkmanager "platforms;android-29" "build-tools;29.0.3"
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;26.1.10909125" "cmake;3.22.1"
 
-      # Keep the project's legacy Gradle / Android Gradle Plugin toolchain.
-      - name: Set up Java for Gradle
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '11'
+      - name: Fetch upstream no-root DPI engine and tunnel
+        run: |
+          git clone --depth 1 --recurse-submodules https://github.com/dovecoteescapee/ByeDPIAndroid.git build-source
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v3
-        with:
-          gradle-version: '6.5'
+      - name: Apply Freedom Connect branding and diagnostics
+        run: python3 scripts/patch_upstream.py build-source
 
       - name: Build debug APK
-        run: gradle assembleDebug --stacktrace
+        working-directory: build-source
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Freedom-Connect-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: Freedom-Connect-DPI-debug
+          path: build-source/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
