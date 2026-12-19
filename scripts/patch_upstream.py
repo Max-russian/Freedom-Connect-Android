@@ -330,7 +330,7 @@ test_activity_path.write_text(activity, encoding="utf-8")
 
 tester_path = root / "app/src/main/java/com/bariskeser/byedpi/core/StrategyTester.kt"
 tester = tester_path.read_text(encoding="utf-8")
-tester = tester.replace("import java.net.SocketTimeoutException", "import java.net.SocketTimeoutException\\nimport java.net.Socket")
+tester = tester.replace("import java.net.SocketTimeoutException", "import java.net.SocketTimeoutException\nimport java.net.Socket")
 tester = tester.replace("const val CONNECT_TIMEOUT_MS = 5000", "const val CONNECT_TIMEOUT_MS = 1800")
 tester = tester.replace("const val READ_TIMEOUT_MS = 5000", "const val READ_TIMEOUT_MS = 1800")
 tester = tester.replace("const val SETTLE_DELAY_MS = 400L", "const val SETTLE_DELAY_MS = 150L")
