@@ -337,6 +337,10 @@ settings_xml, count = re.subn(
 )
 if count != 1:
     raise SystemExit("Could not remove region-specific Turkey preset")
+settings_xml = settings_xml.replace(
+    'android:targetPackage="com.bariskeser.byedpi"',
+    'android:targetPackage="com.freedomconnect.app"',
+)
 settings_path.write_text(settings_xml, encoding="utf-8")
 
 # Convert the split-tunnel screen from an exclusion list to an allowlist:
