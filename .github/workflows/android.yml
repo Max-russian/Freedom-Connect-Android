@@ -18,8 +18,8 @@ jobs:
     env:
       UPSTREAM_REPOSITORY: Derigava/tg-ws-proxy-android
       UPSTREAM_COMMIT: d1f577e5cc54c7bdafaafdf229a1e5e2558b8b2d
-      APP_VERSION_CODE: "10203"
-      APP_VERSION_NAME: "1.2.3"
+      APP_VERSION_CODE: "10204"
+      APP_VERSION_NAME: "1.2.4"
     steps:
       - name: Checkout Freedom Connect
         uses: actions/checkout@v4
