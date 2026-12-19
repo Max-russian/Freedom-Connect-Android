@@ -458,4 +458,130 @@ if 'android:name="com.discord"' not in manifest:
     )
 manifest_path.write_text(manifest, encoding="utf-8")
 
+
+
+# Automatically test Discord, YouTube and Telegram through the local SOCKS5
+# engine after the VPN/proxy reports that it is connected.
+diagnostics_path = root / "app/src/main/java/com/bariskeser/byedpi/activities/ConnectionDiagnostics.kt"
+diagnostics_path.write_text(r'''package com.bariskeser.byedpi.activities
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
+import java.net.HttpURLConnection
+import java.net.InetSocketAddress
+import java.net.Proxy
+import java.net.URL
+
+internal object ConnectionDiagnostics {
+    data class Result(val name: String, val reachable: Boolean, val detail: String)
+    private data class Target(val name: String, val url: String)
+
+    private val targets = listOf(
+        Target("Discord", "https://discord.com/api/v10/gateway"),
+        Target("YouTube", "https://www.youtube.com/generate_204"),
+        Target("Telegram", "https://telegram.org/")
+    )
+
+    suspend fun check(port: Int): List<Result> {
+        val completed = withTimeoutOrNull(5_000L) {
+            coroutineScope {
+                targets.map { target ->
+                    async(Dispatchers.IO) { checkOne(target, port) }
+                }.awaitAll()
+            }
+        }
+        return completed ?: targets.map { Result(it.name, false, "тайм-аут 5 сек") }
+    }
+
+    private fun checkOne(target: Target, port: Int): Result {
+        var connection: HttpURLConnection? = null
+        return try {
+            val proxy = Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", port))
+            connection = URL(target.url).openConnection(proxy) as HttpURLConnection
+            connection.requestMethod = "GET"
+            connection.connectTimeout = 4_500
+            connection.readTimeout = 4_500
+            connection.instanceFollowRedirects = true
+            connection.useCaches = false
+            val code = connection.responseCode
+            Result(target.name, code in 200..499, "HTTP $code")
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Result(target.name, false, error.javaClass.simpleName)
+        } finally {
+            connection?.disconnect()
+        }
+    }
+}
+''', encoding="utf-8")
+
+main_activity_path = root / "app/src/main/java/com/bariskeser/byedpi/activities/MainActivity.kt"
+main_activity = main_activity_path.read_text(encoding="utf-8")
+main_activity = main_activity.replace(
+    '''    private var batteryPromptShowing = false''',
+    '''    private var batteryPromptShowing = false
+    private var diagnosticsStarted = false''',
+    1,
+)
+main_activity = main_activity.replace(
+    '''                    if (appStatus.first == AppStatus.Running) {
+                        maybePromptBatteryOptimization()
+                    }''',
+    '''                    if (appStatus.first == AppStatus.Running) {
+                        maybePromptBatteryOptimization()
+                        if (!diagnosticsStarted) {
+                            diagnosticsStarted = true
+                            runConnectionDiagnostics()
+                        }
+                    }''',
+    1,
+)
+main_activity = main_activity.replace(
+    '''                STOPPED_BROADCAST -> updateStatus()''',
+    '''                STOPPED_BROADCAST -> {
+                    diagnosticsStarted = false
+                    updateStatus()
+                }''',
+    1,
+)
+main_activity = main_activity.replace(
+    '''                FAILED_BROADCAST -> {
+                    Toast.makeText(''',
+    '''                FAILED_BROADCAST -> {
+                    diagnosticsStarted = false
+                    Toast.makeText(''',
+    1,
+)
+diagnostics_method = '''    private fun runConnectionDiagnostics() {
+        lifecycleScope.launch {
+            // Let the local SOCKS listener finish binding before probing it.
+            kotlinx.coroutines.delay(250)
+            val port = getPreferences()
+                .getString("byedpi_proxy_port", "1080")
+                ?.toIntOrNull() ?: 1080
+            val results = ConnectionDiagnostics.check(port)
+            val summary = results.joinToString(" · ") { result ->
+                val state = if (result.reachable) "OK" else "НЕТ"
+                "\${result.name}: $state (\${result.detail})"
+            }
+            Toast.makeText(
+                this@MainActivity,
+                "Проверка соединения: $summary",
+                Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
+
+'''
+method_anchor = '''    private fun maybePromptBatteryOptimization() {'''
+if method_anchor not in main_activity:
+    raise SystemExit("Could not locate MainActivity diagnostics insertion point")
+main_activity = main_activity.replace(method_anchor, diagnostics_method + method_anchor, 1)
+main_activity_path.write_text(main_activity, encoding="utf-8")
+
 print("Patched ByeDPI v0.17.3 source for Freedom Connect.")
