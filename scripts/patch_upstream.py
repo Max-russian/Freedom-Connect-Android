@@ -1230,3 +1230,329 @@ if 'name="server_picker"' not in en_xml:
 en_strings_path.write_text(en_xml, encoding="utf-8")
 
 print("Added live Russian VPN Gate OpenVPN profile discovery and profile sharing.")
+
+
+# Freedom Connect: modern Beeline home screen and multi-service strategy testing.
+tester_path = root / "app/src/main/java/com/bariskeser/byedpi/core/StrategyTester.kt"
+tester = tester_path.read_text(encoding="utf-8")
+tester = tester.replace("import kotlinx.coroutines.delay", "import kotlinx.coroutines.delay\nimport kotlinx.coroutines.async\nimport kotlinx.coroutines.awaitAll\nimport kotlinx.coroutines.coroutineScope", 1)
+tester = tester.replace(
+    "data class StrategyResult(\n    val outcome: StrategyOutcome,\n    val latencyMs: Long?,\n)",
+    "data class StrategyResult(\n    val outcome: StrategyOutcome,\n    val latencyMs: Long?,\n    val details: String = \"\",\n)", 1)
+tester = tester.replace("class StrategyTester(private val host: String) {", "class StrategyTester {", 1)
+tester = tester.replace("return withContext(Dispatchers.IO) { probe() }", "return probeAll()", 1)
+probe_block = r'''    private data class Target(val label: String, val url: String)
+    private data class Probe(val target: Target, val reachable: Boolean, val latencyMs: Long?)
+
+    private val targets = listOf(
+        Target("YT", "https://www.youtube.com/generate_204"),
+        Target("DC", "https://discord.com/api/v10/gateway"),
+        Target("TG", "https://telegram.org/"),
+    )
+
+    private suspend fun probeAll(): StrategyResult = coroutineScope {
+        val probes = targets.map { target -> async(Dispatchers.IO) { probe(target) } }.awaitAll()
+        val successful = probes.filter { it.reachable }
+        val averageLatency = successful.mapNotNull { it.latencyMs }
+            .takeIf { it.isNotEmpty() }?.average()?.toLong()
+        val details = probes.joinToString("  ·  ") { probe ->
+            val mark = if (probe.reachable) "✓" else "×"
+            val timing = probe.latencyMs?.let { " " + it + "мс" }.orEmpty()
+            probe.target.label + " " + mark + timing
+        }
+        StrategyResult(
+            outcome = if (successful.size == targets.size) StrategyOutcome.Success else StrategyOutcome.Failed,
+            latencyMs = averageLatency,
+            details = details,
+        )
+    }
+
+    private fun probe(target: Target): Probe {
+        val socks = Proxy(Proxy.Type.SOCKS, InetSocketAddress(PROXY_IP, PROXY_PORT))
+        var connection: HttpsURLConnection? = null
+        return try {
+            val conn = URL(target.url).openConnection(socks) as HttpsURLConnection
+            connection = conn
+            conn.connectTimeout = CONNECT_TIMEOUT_MS
+            conn.readTimeout = READ_TIMEOUT_MS
+            conn.requestMethod = "GET"
+            conn.useCaches = false
+            conn.instanceFollowRedirects = true
+            val start = System.nanoTime()
+            val code = conn.responseCode
+            val elapsedMs = (System.nanoTime() - start) / 1_000_000L
+            Probe(target, code in 200..499, elapsedMs)
+        } catch (_: Exception) {
+            Probe(target, false, null)
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
+'''
+tester, count = re.subn(r"    private fun probe\(\): StrategyResult \{.*?(?=    private suspend fun stopProxy)", probe_block, tester, count=1, flags=re.S)
+if count != 1:
+    raise SystemExit("Could not replace the single-host strategy probe")
+tester_path.write_text(tester, encoding="utf-8")
+
+view_model_path = root / "app/src/main/java/com/bariskeser/byedpi/activities/StrategyTestViewModel.kt"
+view_model = view_model_path.read_text(encoding="utf-8")
+view_model = view_model.replace("fun start(host: String)", "fun start()", 1)
+view_model = view_model.replace("val tester = StrategyTester(host)", "val tester = StrategyTester()", 1)
+view_model_path.write_text(view_model, encoding="utf-8")
+
+strategy_activity_path = root / "app/src/main/java/com/bariskeser/byedpi/activities/StrategyTestActivity.kt"
+strategy_activity = strategy_activity_path.read_text(encoding="utf-8")
+strategy_activity = strategy_activity.replace('        if (autoApply) binding.hostInput.setText("telegram.org")\n', "", 1)
+strategy_activity = strategy_activity.replace("        binding.hostInput.isEnabled = !state.running\n", "", 1)
+strategy_activity, count = re.subn(
+    r"    private fun startTest\(\) \{.*?\n    \}\n\n    /\*\* Draws the whole screen",
+    '''    private fun startTest() {
+        if (appStatus.first != AppStatus.Halted) {
+            render(viewModel.state.value)
+            return
+        }
+        viewModel.start()
+    }
+
+    /** Draws the whole screen''',
+    strategy_activity, count=1, flags=re.S)
+if count != 1:
+    raise SystemExit("Could not switch strategy activity to multi-service testing")
+strategy_activity = re.sub(r"\n    private fun normalizeHost\(raw: String\): String =.*?(?=\n\})", "", strategy_activity, count=1, flags=re.S)
+strategy_activity = strategy_activity.replace(
+'''            when (result.outcome) {
+                StrategyOutcome.Success -> {
+                    val measuredMs = result.latencyMs ?: 0L
+                    val latencyColor = if (measuredMs <= 300L) R.color.th_green else R.color.th_brass
+                    setResultText(
+                        item,
+                        getString(R.string.st_latency, measuredMs),
+                        latencyColor,
+                    )
+                }
+
+                StrategyOutcome.Failed -> setResultText(
+                    item,
+                    getString(R.string.st_failed),
+                    R.color.th_text3,
+                )
+
+                StrategyOutcome.Timeout -> setResultText(
+                    item,
+                    getString(R.string.st_timeout),
+                    R.color.th_text3,
+                )
+            }''',
+'''            val resultColor = when (result.outcome) {
+                StrategyOutcome.Success -> R.color.th_green
+                StrategyOutcome.Failed -> R.color.th_brass
+                StrategyOutcome.Timeout -> R.color.th_text3
+            }
+            setResultText(item, result.details.ifBlank { getString(R.string.st_failed) }, resultColor)''', 1)
+strategy_activity_path.write_text(strategy_activity, encoding="utf-8")
+
+strategy_layout_path = root / "app/src/main/res/layout/activity_strategy_test.xml"
+strategy_layout = strategy_layout_path.read_text(encoding="utf-8")
+strategy_layout, count = re.subn(
+    r'            <EditText\n                android:id="@\+id/host_input".*?            />',
+    '''            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                app:cardBackgroundColor="@color/th_surface"
+                app:cardCornerRadius="16dp"
+                app:strokeColor="@color/th_hairline"
+                app:strokeWidth="1dp">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="ПРОВЕРЯЕМЫЕ СЕРВИСЫ"
+                        android:textColor="@color/th_brass"
+                        android:textSize="10sp"
+                        android:textStyle="bold"
+                        android:letterSpacing="0.12" />
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="YouTube   ·   Discord   ·   Telegram"
+                        android:textColor="@color/th_text1"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="5dp"
+                        android:text="Каждая стратегия проверяется через локальный SOCKS5-прокси по всем трём адресам."
+                        android:textColor="@color/th_text2"
+                        android:textSize="12sp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>''',
+    strategy_layout, count=1, flags=re.S)
+if count != 1:
+    raise SystemExit("Could not replace strategy host input with service overview")
+strategy_layout_path.write_text(strategy_layout, encoding="utf-8")
+
+strings_path = root / "app/src/main/res/values/strings.xml"
+strings_xml = strings_path.read_text(encoding="utf-8")
+strings_xml = re.sub(r'(<string name="st_hint">).*?(</string>)', r'\1Для мобильной сети Билайн проверь YouTube, Discord и Telegram одновременно. Лучшая стратегия выбирается только если отвечают все три сервиса. Проверка сайтов не гарантирует работу видео, звонков или UDP.\2', strings_xml, count=1, flags=re.S)
+strings_xml = re.sub(r'(<string name="st_start">).*?(</string>)', r'\1Проверить 15 стратегий для трёх сервисов\2', strings_xml, count=1, flags=re.S)
+strings_path.write_text(strings_xml, encoding="utf-8")
+
+# Rework the actual home screen that is packaged by the CI workflow.
+main_layout_path = root / "app/src/main/res/layout/activity_main.xml"
+main_layout = main_layout_path.read_text(encoding="utf-8")
+main_layout = main_layout.replace(
+    '<FrameLayout\n                    android:layout_width="220dp"\n                    android:layout_height="220dp"',
+    '<FrameLayout\n                    android:layout_width="176dp"\n                    android:layout_height="176dp"', 1)
+main_layout = main_layout.replace('android:layout_width="220dp"\n                        android:layout_height="220dp"', 'android:layout_width="176dp"\n                        android:layout_height="176dp"', 1)
+main_layout = main_layout.replace('android:layout_width="180dp"\n                        android:layout_height="180dp"', 'android:layout_width="144dp"\n                        android:layout_height="144dp"', 1)
+main_layout = main_layout.replace('app:cornerRadius="90dp"', 'app:cornerRadius="72dp"', 1)
+intro = '''                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="24dp"
+                    android:text="Стабильный доступ к нужным сервисам"
+                    android:textColor="@color/th_text1"
+                    android:textSize="25sp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="7dp"
+                    android:text="Локальный DPI-обход. Без удалённого VPN-сервера."
+                    android:textColor="@color/th_text2"
+                    android:textSize="13sp" />
+
+'''
+if "Стабильный доступ к нужным сервисам" not in main_layout:
+    main_layout = main_layout.replace("                <!-- Brass caps label with hairline -->", intro + "                <!-- Brass caps label with hairline -->", 1)
+
+service_cards = '''                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="26dp"
+                    android:layout_marginBottom="10dp"
+                    android:text="ТВОИ СЕРВИСЫ"
+                    android:textColor="@color/th_text1"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:letterSpacing="0.12" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+                    <com.google.android.material.card.MaterialCardView
+                        android:layout_width="0dp"
+                        android:layout_height="84dp"
+                        android:layout_weight="1"
+                        android:layout_marginEnd="5dp"
+                        app:cardBackgroundColor="@color/th_surface"
+                        app:cardCornerRadius="15dp"
+                        app:strokeColor="@color/th_hairline"
+                        app:strokeWidth="1dp">
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:gravity="center"
+                            android:orientation="vertical">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="YT" android:textColor="#FFFF5555" android:textSize="21sp" android:textStyle="bold" />
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="YouTube" android:textColor="@color/th_text2" android:textSize="11sp" />
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
+                    <com.google.android.material.card.MaterialCardView
+                        android:layout_width="0dp"
+                        android:layout_height="84dp"
+                        android:layout_weight="1"
+                        android:layout_marginHorizontal="5dp"
+                        app:cardBackgroundColor="@color/th_surface"
+                        app:cardCornerRadius="15dp"
+                        app:strokeColor="@color/th_hairline"
+                        app:strokeWidth="1dp">
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:gravity="center"
+                            android:orientation="vertical">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="DC" android:textColor="#FF8292FF" android:textSize="21sp" android:textStyle="bold" />
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="Discord" android:textColor="@color/th_text2" android:textSize="11sp" />
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
+                    <com.google.android.material.card.MaterialCardView
+                        android:layout_width="0dp"
+                        android:layout_height="84dp"
+                        android:layout_weight="1"
+                        android:layout_marginStart="5dp"
+                        app:cardBackgroundColor="@color/th_surface"
+                        app:cardCornerRadius="15dp"
+                        app:strokeColor="@color/th_hairline"
+                        app:strokeWidth="1dp">
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:gravity="center"
+                            android:orientation="vertical">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="TG" android:textColor="#FF55B9F3" android:textSize="21sp" android:textStyle="bold" />
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="Telegram" android:textColor="@color/th_text2" android:textSize="11sp" />
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
+                </LinearLayout>
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="18dp"
+                    android:padding="13dp"
+                    android:background="@drawable/shape_chip"
+                    android:text="СЕТЬ: БИЛАЙН  ·  МОБИЛЬНЫЙ ИНТЕРНЕТ"
+                    android:textColor="@color/th_brass"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    android:gravity="center" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/strategy_test_button"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="54dp"
+                    android:layout_marginTop="12dp"
+                    android:text="ПОДОБРАТЬ СТРАТЕГИЮ ДЛЯ БИЛАЙНА"
+                    android:textAllCaps="false"
+                    android:textColor="@color/th_text1"
+                    android:textSize="13sp"
+                    app:cornerRadius="15dp"
+                    app:strokeColor="@color/th_brass"
+                    app:strokeWidth="1dp"
+                    app:icon="@drawable/ic_pref_code"
+                    app:iconTint="@color/th_brass" />
+
+'''
+if "strategy_test_button" not in main_layout:
+    anchor = '                <com.google.android.material.button.MaterialButton\n                    android:id="@+id/server_picker"'
+    if anchor not in main_layout:
+        raise SystemExit("Could not locate server picker for service cards")
+    main_layout = main_layout.replace(anchor, service_cards + anchor, 1)
+main_layout_path.write_text(main_layout, encoding="utf-8")
+
+main_activity_path = root / "app/src/main/java/com/bariskeser/byedpi/activities/MainActivity.kt"
+main_activity = main_activity_path.read_text(encoding="utf-8")
+anchor = "        binding.statusButton.setOnClickListener {"
+if "binding.strategyTestButton.setOnClickListener" not in main_activity:
+    if anchor not in main_activity:
+        raise SystemExit("Could not locate main connect listener")
+    main_activity = main_activity.replace(anchor, '''        binding.strategyTestButton.setOnClickListener {
+            if (appStatus.first == AppStatus.Halted) {
+                startActivity(Intent(this, StrategyTestActivity::class.java))
+            } else {
+                Toast.makeText(this, R.string.st_blocked, Toast.LENGTH_SHORT).show()
+            }
+        }
+
+''' + anchor, 1)
+main_activity_path.write_text(main_activity, encoding="utf-8")
+
+print("Applied Freedom Connect modern Beeline interface and three-service strategy testing.")
