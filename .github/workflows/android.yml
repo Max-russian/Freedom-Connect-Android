@@ -14,20 +14,24 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # Current Android command-line tools require JDK 17.
       - name: Set up Java for Android SDK
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
+      # Do not request the obsolete SDK package named "tools".
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
 
       - name: Install Android 29 SDK
-        run: sdkmanager "platforms;android-29" "build-tools;29.0.3"
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-29" "build-tools;29.0.3"
 
-      # This project intentionally keeps its original Gradle 6.5 / AGP 4.1.3 toolchain.
+      # Keep the project's legacy Gradle / Android Gradle Plugin toolchain.
       - name: Set up Java for Gradle
         uses: actions/setup-java@v4
         with:
