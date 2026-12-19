@@ -339,8 +339,8 @@ test_activity_path.write_text(activity, encoding="utf-8")
 tester_path = root / "app/src/main/java/com/bariskeser/byedpi/core/StrategyTester.kt"
 tester = tester_path.read_text(encoding="utf-8")
 tester = tester.replace("import java.net.SocketTimeoutException", "import java.net.SocketTimeoutException\nimport java.net.Socket")
-tester = tester.replace("const val CONNECT_TIMEOUT_MS = 5000", "const val CONNECT_TIMEOUT_MS = 1800")
-tester = tester.replace("const val READ_TIMEOUT_MS = 5000", "const val READ_TIMEOUT_MS = 1800")
+tester = tester.replace("const val CONNECT_TIMEOUT_MS = 5000", "const val CONNECT_TIMEOUT_MS = 6000")
+tester = tester.replace("const val READ_TIMEOUT_MS = 5000", "const val READ_TIMEOUT_MS = 6000")
 tester = tester.replace("const val SETTLE_DELAY_MS = 400L", "const val SETTLE_DELAY_MS = 150L")
 tester = tester.replace("const val STOP_JOIN_TIMEOUT_MS = 3000L", "const val STOP_JOIN_TIMEOUT_MS = 1200L")
 tester = tester.replace(
@@ -356,13 +356,13 @@ tester = tester.replace(
     """    private fun probe(): StrategyResult {""",
     """    // JNI startup is asynchronous; wait until the SOCKS listener is actually ready.
     private fun waitForProxy(): Boolean {
-        val deadline = System.nanoTime() + 1_500_000_000L
+        val deadline = System.nanoTime() + 4_000_000_000L
         while (System.nanoTime() < deadline) {
             try {
-                Socket().use { it.connect(InetSocketAddress(PROXY_IP, PROXY_PORT), 120) }
+                Socket().use { it.connect(InetSocketAddress(PROXY_IP, PROXY_PORT), 250) }
                 return true
             } catch (_: IOException) {
-                Thread.sleep(60)
+                Thread.sleep(100)
             }
         }
         return false
