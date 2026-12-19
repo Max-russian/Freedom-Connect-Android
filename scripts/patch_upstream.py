@@ -222,7 +222,27 @@ layout, count = re.subn(
 )
 if count != 2:
     raise SystemExit(f"Expected two wordmarks, replaced {count}")
+
 main_layout.write_text(layout, encoding="utf-8")
+
+settings_layout_path = root / "app/src/main/res/layout/activity_settings.xml"
+settings_layout = settings_layout_path.read_text(encoding="utf-8")
+settings_layout, count = re.subn(
+    r'<ImageView\b[^>]*android:src="@drawable/wordmark_byedpi"[^>]*/>',
+    '''<TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/app_name"
+                android:textSize="20sp"
+                android:textStyle="bold"
+                android:textColor="@color/th_text1" />''',
+    settings_layout,
+    count=1,
+    flags=re.S,
+)
+if count != 1:
+    raise SystemExit("Could not replace settings screen wordmark")
+settings_layout_path.write_text(settings_layout, encoding="utf-8")
 
 # The auto strategy tester is kept short and network-agnostic rather than using ISP presets for Turkey.
 test_activity_path = root / "app/src/main/java/com/bariskeser/byedpi/activities/StrategyTestActivity.kt"
