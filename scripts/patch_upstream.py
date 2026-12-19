@@ -265,7 +265,7 @@ strategy_list = """        private val EXTRA_ARGS = listOf(
             "--split 1 --disorder 3+s --auto=torst --tlsrec 3+s",
         )"""
 activity, count = re.subn(
-    r"        private val EXTRA_ARGS = listOf\\(.*?\\n        \\)",
+    r"        private val EXTRA_ARGS = listOf[(].*?[\\n]        [)]",
     lambda _: strategy_list,
     activity,
     count=1,
@@ -330,10 +330,39 @@ test_activity_path.write_text(activity, encoding="utf-8")
 
 tester_path = root / "app/src/main/java/com/bariskeser/byedpi/core/StrategyTester.kt"
 tester = tester_path.read_text(encoding="utf-8")
-tester = tester.replace("const val CONNECT_TIMEOUT_MS = 5000", "const val CONNECT_TIMEOUT_MS = 800")
-tester = tester.replace("const val READ_TIMEOUT_MS = 5000", "const val READ_TIMEOUT_MS = 800")
-tester = tester.replace("const val SETTLE_DELAY_MS = 400L", "const val SETTLE_DELAY_MS = 100L")
-tester = tester.replace("const val STOP_JOIN_TIMEOUT_MS = 3000L", "const val STOP_JOIN_TIMEOUT_MS = 200L")
+tester = tester.replace("import java.net.SocketTimeoutException", "import java.net.SocketTimeoutException\\nimport java.net.Socket")
+tester = tester.replace("const val CONNECT_TIMEOUT_MS = 5000", "const val CONNECT_TIMEOUT_MS = 1800")
+tester = tester.replace("const val READ_TIMEOUT_MS = 5000", "const val READ_TIMEOUT_MS = 1800")
+tester = tester.replace("const val SETTLE_DELAY_MS = 400L", "const val SETTLE_DELAY_MS = 150L")
+tester = tester.replace("const val STOP_JOIN_TIMEOUT_MS = 3000L", "const val STOP_JOIN_TIMEOUT_MS = 1200L")
+tester = tester.replace(
+    """            delay(SETTLE_DELAY_MS)
+            return withContext(Dispatchers.IO) { probe() }""",
+    """            delay(SETTLE_DELAY_MS)
+            val ready = withContext(Dispatchers.IO) { waitForProxy() }
+            if (!ready) return StrategyResult(StrategyOutcome.Failed, null)
+            return withContext(Dispatchers.IO) { probe() }""",
+    1,
+)
+tester = tester.replace(
+    """    private fun probe(): StrategyResult {""",
+    """    // JNI startup is asynchronous; wait until the SOCKS listener is actually ready.
+    private fun waitForProxy(): Boolean {
+        val deadline = System.nanoTime() + 1_500_000_000L
+        while (System.nanoTime() < deadline) {
+            try {
+                Socket().use { it.connect(InetSocketAddress(PROXY_IP, PROXY_PORT), 120) }
+                return true
+            } catch (_: IOException) {
+                Thread.sleep(60)
+            }
+        }
+        return false
+    }
+
+    private fun probe(): StrategyResult {""",
+    1,
+)
 tester_path.write_text(tester, encoding="utf-8")
 
 # Add a direct entry to the strategy test from the main menu.
