@@ -343,6 +343,42 @@ settings_xml = settings_xml.replace(
 )
 settings_path.write_text(settings_xml, encoding="utf-8")
 
+# Remove the upstream Turkey preset callbacks and point the source link to this fork.
+settings_fragment_path = root / "app/src/main/java/com/bariskeser/byedpi/fragments/MainSettingsFragment.kt"
+settings_fragment = settings_fragment_path.read_text(encoding="utf-8")
+settings_fragment = settings_fragment.replace(
+    'private const val SOURCE_URL = "https://github.com/barkeser2002/BarisKeser-ByeDPI"',
+    'private const val SOURCE_URL = "https://github.com/Max-russian/Freedom-Connect-Android"',
+    1,
+)
+turkey_listener = '''        val turkeyPreset = findPreferenceNotNull<DropDownPreference>("turkey_preset")
+        turkeyPreset.setOnPreferenceChangeListener { _, newValue ->
+            val cmd = newValue as String
+            preferenceManager.sharedPreferences?.edit()
+                ?.putString("byedpi_cmd_args", cmd)
+                ?.putBoolean("byedpi_enable_cmd_settings", true)
+                ?.apply()
+            switchCommandLineSettings.isChecked = true
+            applyCommandLineMode(true)
+            true
+        }
+
+'''
+if turkey_listener not in settings_fragment:
+    raise SystemExit("Could not remove Turkey preset listener")
+settings_fragment = settings_fragment.replace(turkey_listener, "", 1)
+turkey_sync = '''        val storedArgs = prefs.getString("byedpi_cmd_args", null)
+        findPreference<DropDownPreference>("turkey_preset")?.let { preset ->
+            if (storedArgs != null && preset.entryValues?.contains(storedArgs) == true) {
+                preset.value = storedArgs
+            }
+        }
+'''
+if turkey_sync not in settings_fragment:
+    raise SystemExit("Could not remove Turkey preset synchronization")
+settings_fragment = settings_fragment.replace(turkey_sync, "", 1)
+settings_fragment_path.write_text(settings_fragment, encoding="utf-8")
+
 # Convert the split-tunnel screen from an exclusion list to an allowlist:
 # only the selected apps (Discord, YouTube, Telegram by default) enter the VPN.
 split_utils_path = root / "app/src/main/java/com/bariskeser/byedpi/utility/SplitTunnelUtils.kt"
