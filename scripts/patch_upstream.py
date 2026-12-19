@@ -1027,7 +1027,7 @@ object VpnGateServerCatalog {
                 if (port !in 1..65535 || host.isBlank()) return@forEach
                 result += VpnGateServer(host, port, proto, ping, speed, profile)
             }
-        return result.distinctBy { "\${it.host}:\${it.port}:\${it.transport}" }
+        return result.distinctBy { "${it.host}:${it.port}:${it.transport}" }
             .sortedWith(compareBy<VpnGateServer> { if (it.catalogPingMs > 0) it.catalogPingMs else Int.MAX_VALUE }
                 .thenByDescending { it.speedKbps })
             .take(25)
@@ -1110,8 +1110,8 @@ if "private fun showRussianVpnServers()" not in main_activity:
                 return@launch
             }
             val labels = servers.map { server ->
-                val ping = if (server.catalogPingMs > 0) "\${server.catalogPingMs} ms (каталог)" else "нет данных"
-                "\${server.host}:\${server.port} · \${server.transport.uppercase()} · $ping"
+                val ping = if (server.catalogPingMs > 0) "${server.catalogPingMs} ms (каталог)" else "нет данных"
+                "${server.host}:${server.port} · ${server.transport.uppercase()} · $ping"
             }.toTypedArray()
             AlertDialog.Builder(this@MainActivity)
                 .setTitle(R.string.server_catalog_title)
@@ -1125,7 +1125,7 @@ if "private fun showRussianVpnServers()" not in main_activity:
     private fun shareVpnProfile(server: VpnGateServer) {
         runCatching {
             val directory = java.io.File(cacheDir, "vpn-profiles").apply { mkdirs() }
-            val profileFile = java.io.File(directory, "Russia-\${server.host.replace(Regex("[^A-Za-z0-9._-]"), "_")}.ovpn")
+            val profileFile = java.io.File(directory, "Russia-${server.host.replace(Regex("[^A-Za-z0-9._-]"), "_")}.ovpn")
             profileFile.writeText(server.profile, Charsets.UTF_8)
             val uri = FileProvider.getUriForFile(this, "\$packageName.fileprovider", profileFile)
             val send = Intent(Intent.ACTION_SEND).apply {
@@ -1173,7 +1173,7 @@ manifest = manifest_path.read_text(encoding="utf-8")
 if "androidx.core.content.FileProvider" not in manifest:
     provider = '''        <provider
             android:name="androidx.core.content.FileProvider"
-            android:authorities="\${applicationId}.fileprovider"
+            android:authorities="${applicationId}.fileprovider"
             android:exported="false"
             android:grantUriPermissions="true">
             <meta-data
