@@ -29,6 +29,6 @@ Android-приложение для локальной обработки DPI б
 GitHub Actions собирает ARM64 debug APK из закреплённого upstream-коммита, запускает Python/Kotlin unit-тесты и публикует APK как артефакт workflow.
 
 
-## Quick diagnostics in 1.2.3
+## Quick diagnostics in 1.2.4
 The automatic DPI scan is deliberately bounded to the first 10 candidates, with short connection/read timeouts. This is a quick first pass, not proof of operator compatibility. A later full scan can be added separately when diagnostics are needed.
 The home screen uses rounded service cards, a distinct status panel, and a branded header. Telegram still uses the local TG-WS proxy: it can try built-in Cloudflare domains and user-provided Worker/CF domain lists; it is not a directory of independent public MTProto servers.
