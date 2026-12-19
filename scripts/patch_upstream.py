@@ -250,7 +250,7 @@ activity = test_activity_path.read_text(encoding="utf-8")
 activity, count = re.subn(
     r'    private fun buildCandidates\(\): List<StrategyCandidate> \{.*?\n    \}\n\n    /\*\* Formats the numbered fallback name',
     '''    private fun buildCandidates(): List<StrategyCandidate> =
-        EXTRA_ARGS.take(3).mapIndexed { index, args ->
+        EXTRA_ARGS.take(5).mapIndexed { index, args ->
             StrategyCandidate(name = extraStrategyName(index + 1), args = args)
         }
 
@@ -262,10 +262,42 @@ activity, count = re.subn(
 if count != 1:
     raise SystemExit("Could not replace strategy candidate builder")
 activity = activity.replace(
-    '''            "--oob 1 --split 2",
-            "--fake -1 --ttl 8",
-''',
-    "",
+    '''    private val itemViews = mutableListOf<ItemStrategyBinding>()''',
+    '''    private val itemViews = mutableListOf<ItemStrategyBinding>()
+    private var autoApply = false
+    private var autoApplyHandled = false''',
+    1,
+)
+activity = activity.replace(
+    '''        viewModel.ensureCandidates(buildCandidates())''',
+    '''        viewModel.ensureCandidates(buildCandidates())
+        autoApply = intent.getBooleanExtra("auto_apply", false)
+        if (autoApply) binding.hostInput.setText("telegram.org")''',
+    1,
+)
+activity = activity.replace(
+    '''        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.state.collect { render(it) }
+            }
+        }''',
+    '''        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.state.collect { render(it) }
+            }
+        }
+        if (autoApply) binding.root.post { startTest() }''',
+    1,
+)
+activity = activity.replace(
+    '''    private fun render(state: StrategyUiState) {
+        if (itemViews.size''',
+    '''    private fun render(state: StrategyUiState) {
+        if (autoApply && state.status == StrategyStatus.Done && !autoApplyHandled) {
+            autoApplyHandled = true
+            binding.root.post { applyBest() }
+        }
+        if (itemViews.size''',
     1,
 )
 test_activity_path.write_text(activity, encoding="utf-8")
@@ -496,6 +528,17 @@ main_activity = main_activity.replace(
             ).apply()
         }
 
+        // On a fresh app launch, find and apply the fastest successful Telegram-compatible
+        // candidate before the user starts the VPN. Never interrupt an already-running VPN.
+        if (savedInstanceState == null && appStatus.first == AppStatus.Halted) {
+            binding.root.post {
+                startActivity(
+                    Intent(this, StrategyTestActivity::class.java)
+                        .putExtra("auto_apply", true)
+                )
+            }
+        }
+
         // Registered on every creation''',
     1,
 )
@@ -540,7 +583,9 @@ internal object ConnectionDiagnostics {
     private val targets = listOf(
         Target("Discord", "https://discord.com/api/v10/gateway"),
         Target("YouTube", "https://www.youtube.com/generate_204"),
-        Target("Telegram", "https://telegram.org/")
+        Target("Telegram web", "https://telegram.org/"),
+        Target("Telegram links", "https://t.me/"),
+        Target("Telegram API docs", "https://core.telegram.org/")
     )
 
     suspend fun check(port: Int): List<Result> {
