@@ -329,7 +329,7 @@ network will work. Results depend on the ISP, destination, DNS, and Android devi
 settings_path = root / "app/src/main/res/xml/main_settings.xml"
 settings_xml = settings_path.read_text(encoding="utf-8")
 settings_xml, count = re.subn(
-    r'<DropDownPreference\\s+android:key="turkey_preset"[^>]*/>',
+    r'<DropDownPreference\s+android:key="turkey_preset"[^>]*/>',
     "",
     settings_xml,
     count=1,
