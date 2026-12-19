@@ -229,9 +229,10 @@ test_activity_path.write_text(activity, encoding="utf-8")
 
 tester_path = root / "app/src/main/java/com/bariskeser/byedpi/core/StrategyTester.kt"
 tester = tester_path.read_text(encoding="utf-8")
-tester = tester.replace("const val CONNECT_TIMEOUT_MS = 5000", "const val CONNECT_TIMEOUT_MS = 1300")
-tester = tester.replace("const val READ_TIMEOUT_MS = 5000", "const val READ_TIMEOUT_MS = 1300")
-tester = tester.replace("const val SETTLE_DELAY_MS = 400L", "const val SETTLE_DELAY_MS = 150L")
+tester = tester.replace("const val CONNECT_TIMEOUT_MS = 5000", "const val CONNECT_TIMEOUT_MS = 800")
+tester = tester.replace("const val READ_TIMEOUT_MS = 5000", "const val READ_TIMEOUT_MS = 800")
+tester = tester.replace("const val SETTLE_DELAY_MS = 400L", "const val SETTLE_DELAY_MS = 100L")
+tester = tester.replace("const val STOP_JOIN_TIMEOUT_MS = 3000L", "const val STOP_JOIN_TIMEOUT_MS = 200L")
 tester_path.write_text(tester, encoding="utf-8")
 
 # Add a direct entry to the strategy test from the main menu.
