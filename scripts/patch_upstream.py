@@ -172,6 +172,29 @@ strings_path = "app/src/main/res/values/strings.xml"
 for key, value in ru.items():
     replace_string(strings_path, key, value)
 
+# Translate the visible preference arrays used by Russian-language devices.
+arrays_path = root / "app/src/main/res/values/arrays.xml"
+arrays_xml = arrays_path.read_text(encoding="utf-8")
+array_values = {
+    "themes": ["Системная", "Светлая", "Тёмная"],
+    "byedpi_modes": ["VPN", "Прокси"],
+    "byedpi_desync_methods": ["Нет", "Разделение", "Перестановка", "Фальшивые пакеты", "Внеполосные данные", "Смешанный режим"],
+    "byedpi_hosts_modes": ["Выключено", "Чёрный список", "Белый список"],
+}
+for name, values in array_values.items():
+    pattern = rf'(<array name="{re.escape(name)}">).*?(</array>)'
+    body = "\\n".join(f"        <item>{value}</item>" for value in values)
+    arrays_xml, count = re.subn(
+        pattern,
+        lambda m: m.group(1) + "\\n" + body + "\\n    " + m.group(2),
+        arrays_xml,
+        count=1,
+        flags=re.S,
+    )
+    if count != 1:
+        raise SystemExit(f"Could not translate array {name}")
+arrays_path.write_text(arrays_xml, encoding="utf-8")
+
 # Keep the English translation consistent for the app name and engine version.
 en_path = "app/src/main/res/values-en/strings.xml"
 replace_string(en_path, "app_name", "Freedom Connect")
