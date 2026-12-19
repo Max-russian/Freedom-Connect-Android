@@ -31,8 +31,12 @@ replace("app/build.gradle",
         versionName "1.2.6"''')
 
 replace("app/src/main/AndroidManifest.xml",
-'''        android:label="@string/app_name"''',
-'''        android:label="@string/app_name"''')
+'''        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"''',
+'''        android:icon="@drawable/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@drawable/ic_launcher"''')
 replace("app/src/main/res/values/strings.xml",
 '''    <string name="app_name">ZapretDroid</string>''',
 '''    <string name="app_name">Freedom Connect</string>''')
