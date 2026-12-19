@@ -417,6 +417,7 @@ new_builder = '''        val includedApps = getPreferences().getSplitIncludedApp
 if old_builder not in vpn_service:
     raise SystemExit("Could not locate upstream VPN split-tunnel builder")
 vpn_service = vpn_service.replace(old_builder, new_builder, 1)
+vpn_service = vpn_service.replace('setSession("ByeDPI")', 'setSession("Freedom Connect")', 1)
 vpn_service_path.write_text(vpn_service, encoding="utf-8")
 
 # Seed the three requested apps on first launch, so the first connection works
