@@ -30,10 +30,10 @@ replace_once("app/build.gradle.kts",
              'applicationId = "com.freedomconnect.app"')
 replace_once("app/build.gradle.kts",
              'orElse("10200")',
-             'orElse("10202")')
+             'orElse("10203")')
 replace_once("app/build.gradle.kts",
              'orElse("1.2.0")',
-             'orElse("1.2.2")')
+             'orElse("1.2.3")')
 replace_once("settings.gradle.kts",
              'rootProject.name = "TgWsProxy"',
              'rootProject.name = "FreedomConnect"')
@@ -241,5 +241,243 @@ replace_once(controls,
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(20.dp)
         ) {""")
+
+
+# The original tester walks every candidate sequentially. Run a short, bounded
+# first-pass scan instead of making users wait through all 60 candidates.
+service = "app/src/main/java/com/amurcanov/tgwsproxy/dpi/DpiStrategyTestService.kt"
+replace_once(service, "store.strategyCandidates(it.lineSequence())", "store.strategyCandidates(it.lineSequence()).take(10)")
+replace_once(service, "private const val RUN_TIMEOUT_MS = 30 * 60_000L", "private const val RUN_TIMEOUT_MS = 90_000L")
+tester = "app/src/main/java/com/amurcanov/tgwsproxy/dpi/DpiStrategyTester.kt"
+replace_once(tester, "connection.connectTimeout = 1_800", "connection.connectTimeout = 1_000")
+replace_once(tester, "connection.readTimeout = 1_800", "connection.readTimeout = 1_200")
+
+# Replace the minimal terminal-style home controls with explicit rounded cards,
+# clear service tags and a distinct connection status panel.
+controls = root / "app/src/main/java/com/amurcanov/tgwsproxy/ui/DualModuleControls.kt"
+controls.write_text("""package com.amurcanov.tgwsproxy.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import com.amurcanov.tgwsproxy.R
+import com.amurcanov.tgwsproxy.ServiceSelection
+
+@Composable
+internal fun DualModuleControls(
+    selection: ServiceSelection,
+    onSelectionChange: (ServiceSelection) -> Unit,
+    visualState: CursorVisualState,
+    status: String,
+    powerDescription: String,
+    onPower: () -> Unit,
+    showVpnWarning: Boolean,
+    socksMode: Boolean,
+    applyInTelegramEnabled: Boolean,
+    onApplyInTelegram: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        ServiceRow("TG", stringResource(R.string.home_telegram), stringResource(R.string.home_tg_subtitle),
+            stringResource(R.string.home_proxy), selection.telegram) {
+            onSelectionChange(selection.copy(telegram = it))
+        }
+        ServiceRow("YT", stringResource(R.string.home_youtube), stringResource(R.string.home_vpn_subtitle),
+            stringResource(R.string.home_vpn), selection.youtube) {
+            onSelectionChange(selection.copy(youtube = it))
+        }
+        ServiceRow("DS", stringResource(R.string.home_discord), stringResource(R.string.home_vpn_subtitle),
+            stringResource(R.string.home_vpn), selection.discord) {
+            onSelectionChange(selection.copy(discord = it))
+        }
+
+        if (!selection.telegram || !selection.youtube || !selection.discord) {
+            BrandOutlineButton(
+                text = stringResource(R.string.home_select_all),
+                onClick = { onSelectionChange(ServiceSelection(telegram = true, youtube = true, discord = true)) }
+            )
+        }
+
+        if (selection.needsDpi && !socksMode) {
+            Text(stringResource(R.string.home_vpn_selection_warning),
+                Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                color = Brand.alert, style = MaterialTheme.typography.bodyMedium)
+        }
+        if (showVpnWarning) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = Brand.raised,
+                border = BorderStroke(1.dp, Brand.alert),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(stringResource(R.string.home_vpn_warning),
+                    Modifier.padding(14.dp), color = Brand.alert,
+                    style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        if (socksMode && selection.needsDpi) {
+            Text(stringResource(R.string.home_socks_warning),
+                Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                color = Brand.alert, style = MaterialTheme.typography.bodyMedium)
+        }
+
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = Brand.raised,
+            border = BorderStroke(1.dp, Brand.line),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                CursorSwitch(visualState, powerDescription, status, onPower)
+                Column(Modifier.weight(1f)) {
+                    Text(status, color = if (visualState == CursorVisualState.On) Brand.accent else Brand.ink,
+                        style = MaterialTheme.typography.titleSmall)
+                    Text(powerDescription, color = Brand.muted,
+                        style = MaterialTheme.typography.bodySmall)
+                }
+                Box(
+                    Modifier.size(10.dp).background(
+                        when (visualState) {
+                            CursorVisualState.On -> Brand.accent
+                            CursorVisualState.Connecting -> Brand.fill
+                            else -> Brand.line
+                        }, RoundedCornerShape(50)
+                    )
+                )
+            }
+        }
+
+        BrandButton(
+            text = stringResource(R.string.apply_in_telegram),
+            onClick = onApplyInTelegram,
+            enabled = applyInTelegramEnabled,
+            trailing = "→"
+        )
+    }
+}
+
+@Composable
+private fun ServiceRow(
+    mark: String,
+    name: String,
+    subtitle: String,
+    tag: String,
+    checked: Boolean,
+    onChecked: (Boolean) -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = if (checked) Brand.surface else Brand.bg,
+        border = BorderStroke(1.dp, if (checked) Brand.accent.copy(alpha = 0.65f) else Brand.line),
+        modifier = Modifier.fillMaxWidth()
+            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onChecked)
+    ) {
+        Row(
+            Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(13.dp)
+        ) {
+            Box(
+                Modifier.size(44.dp).background(Brand.raised, RoundedCornerShape(13.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(mark, color = Brand.accent, style = MaterialTheme.typography.titleSmall)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(name, color = Brand.ink, style = MaterialTheme.typography.titleMedium)
+                Text(subtitle, color = Brand.muted, style = MaterialTheme.typography.bodySmall)
+            }
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(tag, color = Brand.accent, style = MonoLabelStyle)
+                BrandSwitch(checked, onCheckedChange = onChecked, interactive = false)
+            }
+        }
+    }
+}
+""", encoding="utf-8")
+
+# A branded app mark and a compact section chip make the new layout visible on every tab.
+brand_components = "app/src/main/java/com/amurcanov/tgwsproxy/ui/BrandComponents.kt"
+replace_once(brand_components, "import androidx.compose.foundation.layout.width", "import androidx.compose.foundation.layout.width\nimport androidx.compose.foundation.shape.RoundedCornerShape")
+old_header = """    Row(
+        modifier = modifier.fillMaxWidth().heightIn(min = 56.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.app_name), color = Brand.ink, style = MaterialTheme.typography.titleLarge)
+            ProductByline()
+        }
+        Text(section.uppercase(), modifier = Modifier.weight(0.5f), style = MonoLabelStyle,
+            color = Brand.muted, textAlign = androidx.compose.ui.text.style.TextAlign.End)
+    }"""
+new_header = """    Row(
+        modifier = modifier.fillMaxWidth().heightIn(min = 68.dp).padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier.size(48.dp).background(Brand.fill, RoundedCornerShape(15.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("FC", color = Brand.onFill, style = MaterialTheme.typography.titleMedium)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.app_name), color = Brand.ink, style = MaterialTheme.typography.titleLarge)
+            ProductByline()
+        }
+        Box(
+            Modifier.background(Brand.raised, RoundedCornerShape(50))
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+        ) {
+            Text(section.uppercase(), style = MonoLabelStyle, color = Brand.accent)
+        }
+    }"""
+replace_once(brand_components, old_header, new_header)
+replace_once(brand_components, "shape = RectangleShape", "shape = RoundedCornerShape(16.dp)")
+replace_once(brand_components, "shape = RectangleShape", "shape = RoundedCornerShape(16.dp)")
+
+theme_shapes = """private val BrandShapes = Shapes(
+    extraSmall = RoundedCornerShape(0.dp),
+    small = RoundedCornerShape(0.dp),
+    medium = RoundedCornerShape(0.dp),
+    large = RoundedCornerShape(0.dp),
+    extraLarge = RoundedCornerShape(0.dp),
+)"""
+replace_once(theme, theme_shapes, """private val BrandShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(24.dp),
+)""")
+
+# Stronger modern dark palette, not only a slight accent recolor.
+replace_once(theme, "bg = Color(0xFF050509)", "bg = Color(0xFF090711)")
+replace_once(theme, "surface = Color(0xFF111019)", "surface = Color(0xFF151020)")
+replace_once(theme, "raised = Color(0xFF1C1728)", "raised = Color(0xFF211832)")
+replace_once(theme, "line = Color(0xFF3B2A50)", "line = Color(0xFF49365F)")
+replace_once(theme, "accent = Color(0xFFB45CFF)", "accent = Color(0xFFC17AFF)")
+replace_once(theme, "fill = Color(0xFF9E3DFF)", "fill = Color(0xFFAA55F5)")
+
+# Explain the quick-scan limit in Russian.
+replace_string("app/src/main/res/values-ru/strings.xml", "dpi_strategy_test", "Быстрая проверка DPI")
+replace_string("app/src/main/res/values-ru/strings.xml", "dpi_strategy_test_progress", "Проверено стратегий: %1$d из %2$d")
 
 print("Freedom Connect branding, onboarding controls and service-selection tests applied to the pinned dual-module Android source.")
