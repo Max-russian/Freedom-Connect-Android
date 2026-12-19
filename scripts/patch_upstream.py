@@ -158,4 +158,155 @@ internal object ConnectionDiagnostics {
 }
 ''', encoding="utf-8")
 
+
+# Add per-app routing controls to the main screen.
+layout_path = root / "app/src/main/res/layout/activity_main.xml"
+layout = layout_path.read_text(encoding="utf-8")
+layout_anchor = '''</RelativeLayout>'''
+switches = '''    <LinearLayout
+        android:id="@+id/app_selection"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_below="@id/proxy_address"
+        android:layout_centerHorizontal="true"
+        android:layout_marginTop="24dp"
+        android:orientation="vertical"
+        android:padding="12dp">
+
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/discord_switch"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Discord"
+            android:checked="true" />
+
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/youtube_switch"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="YouTube"
+            android:checked="true" />
+
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/telegram_switch"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Telegram"
+            android:checked="false" />
+    </LinearLayout>
+'''
+if layout_anchor not in layout:
+    raise SystemExit("Could not locate activity_main layout end")
+layout = layout.replace(layout_anchor, switches + layout_anchor, 1)
+layout_path.write_text(layout, encoding="utf-8")
+
+# Wire the switches into persistent preferences and prevent an empty allowlist.
+activity = activity_path.read_text(encoding="utf-8")
+activity = activity.replace(
+    '''        setContentView(binding.root)
+
+        val intentFilter''',
+    '''        setContentView(binding.root)
+        setupAppSelection()
+
+        val intentFilter''',
+    1,
+)
+start_anchor = '''    private fun start() {
+        when (getPreferences().mode()) {'''
+start_replacement = '''    private fun start() {
+        val prefs = getPreferences()
+        val hasSelection = prefs.getBoolean("fc_discord", true) ||
+            prefs.getBoolean("fc_youtube", true) ||
+            prefs.getBoolean("fc_telegram", false)
+        if (!hasSelection) {
+            Toast.makeText(this, "Выбери хотя бы одно приложение", Toast.LENGTH_SHORT).show()
+            return
+        }
+        when (prefs.mode()) {'''
+if start_anchor not in activity:
+    raise SystemExit("Could not locate MainActivity start() body")
+activity = activity.replace(start_anchor, start_replacement, 1)
+selection_method = '''    private fun setupAppSelection() {
+        val prefs = getPreferences()
+        binding.discordSwitch.isChecked = prefs.getBoolean("fc_discord", true)
+        binding.youtubeSwitch.isChecked = prefs.getBoolean("fc_youtube", true)
+        binding.telegramSwitch.isChecked = prefs.getBoolean("fc_telegram", false)
+
+        binding.discordSwitch.setOnCheckedChangeListener { _, checked ->
+            prefs.edit().putBoolean("fc_discord", checked).apply()
+        }
+        binding.youtubeSwitch.setOnCheckedChangeListener { _, checked ->
+            prefs.edit().putBoolean("fc_youtube", checked).apply()
+        }
+        binding.telegramSwitch.setOnCheckedChangeListener { _, checked ->
+            prefs.edit().putBoolean("fc_telegram", checked).apply()
+        }
+    }
+
+'''
+if "    private fun setupAppSelection()" not in activity:
+    activity = activity.replace(method_anchor, selection_method + method_anchor, 1)
+activity_path.write_text(activity, encoding="utf-8")
+
+# Route only selected installed applications through the local VPN.
+service_path = root / "app/src/main/java/io/github/dovecoteescapee/byedpi/services/ByeDpiVpnService.kt"
+service = service_path.read_text(encoding="utf-8")
+if "import android.content.pm.PackageManager" not in service:
+    service = service.replace(
+        "import android.content.Intent",
+        "import android.content.Intent\nimport android.content.pm.PackageManager",
+        1,
+    )
+service_anchor = '''        builder.addDisallowedApplication(applicationContext.packageName)
+
+        return builder'''
+service_replacement = '''        val preferences = getPreferences()
+        val selectedApps = listOf(
+            "fc_discord" to ("com.discord" to true),
+            "fc_youtube" to ("com.google.android.youtube" to true),
+            "fc_telegram" to ("org.telegram.messenger" to false),
+        )
+
+        var allowedCount = 0
+        for ((key, app) in selectedApps) {
+            val (packageName, defaultEnabled) = app
+            if (!preferences.getBoolean(key, defaultEnabled)) continue
+            try {
+                @Suppress("DEPRECATION")
+                packageManager.getApplicationInfo(packageName, 0)
+                builder.addAllowedApplication(packageName)
+                allowedCount++
+            } catch (_: PackageManager.NameNotFoundException) {
+                Log.w(TAG, "Selected app is not installed: $packageName")
+            }
+        }
+
+        if (allowedCount == 0) {
+            throw IllegalStateException("Нет выбранных установленных приложений")
+        }
+
+        // With an allowlist, Android excludes this app and every unselected app
+        // from the VPN automatically. Do not combine allowlist and denylist APIs.
+        return builder'''
+if service_anchor not in service:
+    raise SystemExit("Could not locate VPN allow/deny list insertion point")
+service = service.replace(service_anchor, service_replacement, 1)
+service_path.write_text(service, encoding="utf-8")
+
+# Android 11+ package visibility declarations for the three supported apps.
+manifest_path = root / "app/src/main/AndroidManifest.xml"
+manifest = manifest_path.read_text(encoding="utf-8")
+manifest_anchor = '''    <uses-permission android:name="android.permission.INTERNET" />'''
+queries = '''    <queries>
+        <package android:name="com.discord" />
+        <package android:name="com.google.android.youtube" />
+        <package android:name="org.telegram.messenger" />
+    </queries>
+
+'''
+if "<queries>" not in manifest:
+    manifest = manifest.replace(manifest_anchor, queries + manifest_anchor, 1)
+manifest_path.write_text(manifest, encoding="utf-8")
+
 print("Patched upstream source for Freedom Connect.")
