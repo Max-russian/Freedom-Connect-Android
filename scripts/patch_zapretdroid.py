@@ -17,7 +17,7 @@ replace("app/build.gradle",
 '''    namespace 'com.zapret.droid'
     compileSdk 34''',
 '''    namespace 'com.zapret.droid'
-    compileSdk 35''')
+    compileSdk 34''')
 replace("app/build.gradle",
 '''        applicationId "com.zapret.droid"
         minSdk 21
@@ -26,9 +26,9 @@ replace("app/build.gradle",
         versionName "1.0"''',
 '''        applicationId "com.freedomconnect.app"
         minSdk 21
-        targetSdk 35
-        versionCode (project.findProperty("appVersionCode") ?: "10205").toInteger()
-        versionName (project.findProperty("appVersionName") ?: "1.2.5")''')
+        targetSdk 34
+        versionCode 10205
+        versionName "1.2.5"''')
 
 replace("app/src/main/AndroidManifest.xml",
 '''        android:label="@string/app_name"''',
