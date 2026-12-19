@@ -1,41 +1,29 @@
 # Freedom Connect
 
-Android no-root DPI-circumvention client. The build is based on the GPL-3.0
-[BarisKeser-ByeDPI project](https://github.com/barkeser2002/BarisKeser-ByeDPI),
-which bundles the ByeDPI **v0.17.3** native engine and Android VPN/TUN integration.
+Android-приложение для локальной обработки DPI без root и без удалённого VPN-сервера.
 
-## Included
+## Как работают службы
 
-- Local ByeDPI SOCKS5 engine; no remote VPN server.
-- Android `VpnService` + `hev-socks5-tunnel`.
-- Per-app allowlist: Discord, YouTube and Telegram are selected by default; only selected apps enter the local tunnel.
-- Automatic post-connect reachability check for Discord, YouTube and Telegram through the local SOCKS5 engine (parallel, about five seconds).
-- Manual strategy testing with three general-purpose candidates; it chooses the lowest-latency successful result.
-- Test target defaults to `discord.com`; the user can change it to another site.
-- Strategy checks use bounded connection/read timeouts and aim for about five seconds.
+- **Telegram** — отдельный локальный MTProto/WebSocket-прокси. После запуска прокси на главном экране обязательно нажми **«Подключить Telegram»** и подтверди добавление прокси в Telegram. Одна только отметка Telegram в списке не применяет прокси в клиенте.
+- **YouTube и Discord** — движок ByeByeDPI через системный Android VPN. Перед запуском выключи любой другой VPN: Android обычно разрешает только один активный VPN на профиль. Подтверди системный запрос Android.
+- Кнопка питания запускает только выбранные службы. Кнопка **«Выбрать все три службы»** отмечает Telegram, YouTube и Discord.
 
-## Important limits
+## Проверка работы
 
-- This is not the Zapret2 NFQUEUE kernel engine. On unrooted Android, the app uses a userspace VPN/TUN path.
-- A five-second strategy probe is a quick diagnostic, not a guarantee. A provider may block the target, DNS, UDP, or other service endpoints independently.
-- No single DPI strategy is fastest or effective on every network. The tester selects the lowest-latency candidate that gets a response.
-- The tunnel does not encrypt traffic or hide the device's public IP. It does not use a remote VPN server.
+1. Выключи сторонний VPN и Private DNS на время диагностики (если включён пользовательский DNS).
+2. Отметь все три службы и нажми общий переключатель.
+3. Подтверди запрос Android на VPN.
+4. Для Telegram отдельно нажми **«Подключить Telegram»** и выбери установленный клиент.
+5. Если YouTube или Discord не работают, открой **«Не работает? Исправить»**, выполни проверку стратегий и сохрани успешную стратегию.
+6. В разделе **«Логи»** переключись между источниками **TG-WS** и **ByeByeDPI**, скопируй журнал и приложи его к сообщению об ошибке. Не публикуй секрет Telegram и личные данные.
 
-## Build
+## Ограничения
 
-GitHub Actions checks out the pinned upstream commit, including native submodules, applies
-`scripts/patch_upstream.py`, builds the debug APK, and uploads the artifact.
+- Сборка APK и прохождение unit-тестов не доказывают, что DPI-обход работает в конкретной сети. Нужна проверка на реальном устройстве и операторе.
+- Пятисекундная проверка стратегии — диагностика отдельных HTTPS-узлов, а не гарантия работы видео YouTube, голосовых каналов Discord или Telegram.
+- Локальная обработка не меняет внешний IP и не шифрует весь интернет-трафик как коммерческий VPN.
+- Режим SOCKS5 — только локальный прокси; сам по себе он не перенаправляет приложения, которые не настроены на этот прокси. Для обычного использования YouTube и Discord выбирай режим VPN.
 
-Upstream source and GPL-3.0 license: https://github.com/barkeser2002/BarisKeser-ByeDPI
+## Сборка
 
-
-## Russian public VPN server profiles
-
-The app can fetch the current Russian OpenVPN profile list from the VPN Gate public
-catalog and share a selected `.ovpn` profile with an installed OpenVPN client.
-This is a profile discovery/import handoff only: it does **not** embed an OpenVPN
-engine into Freedom Connect, and Android permits only one active `VpnService`
-at a time. Stop the local ByeDPI tunnel before connecting with a separate OpenVPN
-client. VPN Gate nodes are volunteer-operated, may disappear without notice, and
-the catalog ping is not a measurement from the user's phone. The catalog does
-not guarantee a server city or proximity to Stavropol.
+GitHub Actions собирает ARM64 debug APK из закреплённого upstream-коммита, запускает Python/Kotlin unit-тесты и публикует APK как артефакт workflow.
