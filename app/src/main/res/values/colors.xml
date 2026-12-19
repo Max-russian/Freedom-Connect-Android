@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="fc_background">#080D18</color>
+    <color name="fc_surface">#111B2B</color>
+    <color name="fc_surface_alt">#17243A</color>
+    <color name="fc_primary">#48D6C6</color>
+    <color name="fc_text">#F4F7FB</color>
+    <color name="fc_muted">#93A2B8</color>
+    <color name="fc_outline">#26364D</color>
+</resources>
