@@ -1355,7 +1355,7 @@ strategy_activity_path.write_text(strategy_activity, encoding="utf-8")
 strategy_layout_path = root / "app/src/main/res/layout/activity_strategy_test.xml"
 strategy_layout = strategy_layout_path.read_text(encoding="utf-8")
 strategy_layout, count = re.subn(
-    r'            <EditText\n                android:id="@\+id/host_input".*?            />',
+    r'(?s)            <EditText\s+android:id="@\+id/host_input".*?/>',
     '''            <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
