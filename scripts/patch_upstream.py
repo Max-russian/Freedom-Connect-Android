@@ -82,4 +82,40 @@ replace_once("app/src/main/java/com/amurcanov/tgwsproxy/ServiceSelection.kt",
              'val bits = prefs.getInt("selected", 1)',
              'val bits = prefs.getInt("selected", 7)')
 
+
+# Keep upstream tests aligned with the deliberate Freedom Connect defaults and brand.
+# Tests that model a single selected service must now specify that selection explicitly.
+def patch_test(path: str, replacements: list[tuple[str, str]]) -> None:
+    target = root / path
+    data = target.read_text(encoding="utf-8")
+    for old, new in replacements:
+        if old not in data:
+            raise SystemExit(f"Expected test text not found in {path}: {old!r}")
+        data = data.replace(old, new)
+    target.write_text(data, encoding="utf-8")
+
+patch_test("app/src/test/java/com/amurcanov/tgwsproxy/ServiceSelectionStoreTest.kt", [
+    ("ServiceSelection(true, false, false), ServiceSelectionStore(context).read()",
+     "ServiceSelection(true, true, true), ServiceSelectionStore(context).read()"),
+])
+patch_test("app/src/test/java/com/amurcanov/tgwsproxy/dpi/DpiStrategyTesterTest.kt", [
+    ("ServiceSelection()))", "ServiceSelection(telegram = false, youtube = false, discord = false)))"),
+    ("ServiceSelection(discord = true)", "ServiceSelection(telegram = false, youtube = false, discord = true)"),
+    ("ServiceSelection(youtube = true)", "ServiceSelection(telegram = false, youtube = true, discord = false)"),
+])
+patch_test("app/src/test/java/com/amurcanov/tgwsproxy/ui/HomePowerPlanTest.kt", [
+    ("homePowerPlan(ServiceSelection(), false, false, false)",
+     "homePowerPlan(ServiceSelection(telegram = true, youtube = false, discord = false), false, false, false)"),
+])
+patch_test("app/src/test/java/com/amurcanov/tgwsproxy/ui/DualModuleControlsTest.kt", [
+    ("ServiceSelection()", "ServiceSelection(telegram = true, youtube = false, discord = false)"),
+    ('"ByeBye TGWS Proxy"', '"Freedom Connect"'),
+])
+patch_test("app/src/test/java/com/amurcanov/tgwsproxy/ui/ProductHeaderTest.kt", [
+    ('"ByeBye TGWS Proxy"', '"Freedom Connect"'),
+])
+patch_test("app/src/test/java/com/amurcanov/tgwsproxy/ui/dpi/RepairWizardTest.kt", [
+    ("showTelegramFallback(ServiceSelection(),", "showTelegramFallback(ServiceSelection(telegram = true, youtube = false, discord = false),"),
+])
+
 print("Freedom Connect branding and all-three-services defaults applied to the pinned dual-module Android source.")
