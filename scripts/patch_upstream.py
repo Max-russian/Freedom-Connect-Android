@@ -22,6 +22,14 @@ def replace_string(path: str, key: str, value: str) -> None:
         raise SystemExit(f"Could not patch string {key} in {path}")
     p.write_text(data, encoding="utf-8")
 
+# Pin Kotlin Gradle plugin to a published version; upstream currently declares
+# 2.4.21, which is not resolvable from the configured plugin repositories.
+replace_once(
+    "build.gradle.kts",
+    'id("org.jetbrains.kotlin.android") version "2.4.21" apply false',
+    'id("org.jetbrains.kotlin.android") version "2.2.21" apply false',
+)
+
 # Keep the upstream Kotlin namespace intact: JNI symbol names depend on it.
 # Only the installed Android package ID and visible product name are changed.
 replace_once(
