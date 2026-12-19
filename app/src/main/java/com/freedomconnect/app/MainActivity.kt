@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -61,14 +62,11 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val logo = TextView(this).apply {
-            text = "F"
-            textSize = 25f
-            gravity = Gravity.CENTER
-            setTextColor(Color.rgb(8, 13, 24))
-            typeface = Typeface.DEFAULT_BOLD
-            background = rounded(Color.rgb(72, 214, 198), 18)
-            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
+        val logo = ImageView(this).apply {
+            setImageResource(R.drawable.ic_launcher)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "Freedom Connect"
+            layoutParams = LinearLayout.LayoutParams(dp(52), dp(52))
         }
         val brandText = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
