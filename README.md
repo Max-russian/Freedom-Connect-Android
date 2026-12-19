@@ -8,8 +8,8 @@ which bundles the ByeDPI **v0.17.3** native engine and Android VPN/TUN integrati
 
 - Local ByeDPI SOCKS5 engine; no remote VPN server.
 - Android `VpnService` + `hev-socks5-tunnel`.
-- Per-app tunnel exclusions (choose which apps bypass the local tunnel).
-- Automatic strategy testing with three general-purpose candidates.
+- Per-app allowlist: Discord, YouTube and Telegram are selected by default; only selected apps enter the local tunnel.
+- Automatic strategy testing with three general-purpose candidates; it chooses the lowest-latency successful result.
 - Test target defaults to `discord.com`; the user can change it to another site.
 - Strategy checks use bounded connection/read timeouts and aim for about five seconds.
 
