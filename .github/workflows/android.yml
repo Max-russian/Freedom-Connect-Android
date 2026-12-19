@@ -1,10 +1,7 @@
 name: Freedom Connect Android
-
 on:
   push:
-    branches: [ "main" ]
-  pull_request:
-    branches: [ "main" ]
+    branches: ["main"]
   workflow_dispatch:
 
 permissions:
@@ -16,45 +13,72 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      UPSTREAM_REPOSITORY: Derigava/tg-ws-proxy-android
+      UPSTREAM_COMMIT: d1f577e5cc54c7bdafaafdf229a1e5e2558b8b2d
+      APP_VERSION_CODE: "10201"
+      APP_VERSION_NAME: "1.2.1"
     steps:
-      - name: Checkout Freedom Connect integration
+      - name: Checkout Freedom Connect
         uses: actions/checkout@v4
 
-      - name: Set up Java
+      - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: "21"
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools'
+          packages: "platform-tools"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Fetch pinned Android implementation
+        run: |
+          git clone --no-checkout https://github.com/${UPSTREAM_REPOSITORY}.git build-source
+          git -C build-source checkout "${UPSTREAM_COMMIT}"
+          test "$(git -C build-source rev-parse HEAD)" = "${UPSTREAM_COMMIT}"
+          git -C build-source submodule update --init --recursive
+
+      - name: Apply Freedom Connect branding
+        run: python3 scripts/patch_upstream.py build-source
 
       - name: Install Android SDK, NDK and CMake
         run: |
           yes | sdkmanager --licenses
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+          sdkmanager "platforms;android-35" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
 
-      - name: Fetch ByeDPI v0.17.3 Android source and native submodules
+      - name: Verify pinned upstream snapshots and run Python tests
+        working-directory: build-source
         run: |
-          git clone --depth 1 --no-checkout https://github.com/barkeser2002/BarisKeser-ByeDPI.git build-source
-          git -C build-source checkout aa74226cddf89fb0c98963963ccfe46aa80c2eab
-          git -C build-source submodule update --init --recursive
+          python -m pip install -r scripts/requirements-test.txt
+          python scripts/sync_upstream.py --check
+          python scripts/sync_byebyedpi.py --check
+          python scripts/run_python_tests.py
 
-      - name: Apply Freedom Connect branding and five-second strategy test
-        run: python3 scripts/patch_upstream.py build-source
-
-      - name: Build debug APK
+      - name: Run Kotlin tests and build Freedom Connect APK
         working-directory: build-source
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
+          ./gradlew :dpi-runtime:testDebugUnitTest :app:testArm64DebugUnitTest :app:assembleArm64Debug \
+            -PappVersionCode="${APP_VERSION_CODE}" \
+            -PappVersionName="${APP_VERSION_NAME}" \
+            -PappUpdatesEnabled=false --stacktrace
 
-      - name: Upload APK
+      - name: Upload installable ARM64 APK
         uses: actions/upload-artifact@v4
         with:
-          name: Freedom-Connect-DPI-debug
-          path: build-source/app/build/outputs/apk/debug/app-debug.apk
+          name: Freedom-Connect-Android-ARM64
+          path: build-source/app/build/outputs/apk/arm64/debug/*.apk
           if-no-files-found: error
+          retention-days: 14
