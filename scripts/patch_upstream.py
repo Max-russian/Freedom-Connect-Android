@@ -1558,51 +1558,56 @@ main_activity_path.write_text(main_activity, encoding="utf-8")
 print("Applied Freedom Connect modern Beeline interface and three-service strategy testing.")
 
 
-# Final reliability and visual pass: choose the best partial result, not only
-# candidates that pass all three services, and apply a black/purple identity.
+# Final reliability and visual pass: partial success ranking and black/violet UI.
 tester_path = root / "app/src/main/java/com/bariskeser/byedpi/core/StrategyTester.kt"
 tester = tester_path.read_text(encoding="utf-8")
 tester = tester.replace(
-    '    val details: String = "",
-)',
-    '    val details: String = "",
+    """    val details: String = "",
+)""",
+    """    val details: String = "",
     val successCount: Int = 0,
-)',
+)""",
     1,
 )
 tester = tester.replace(
-    'outcome = if (successful.size == targets.size) StrategyOutcome.Success else StrategyOutcome.Failed,',
-    'outcome = if (successful.isNotEmpty()) StrategyOutcome.Success else StrategyOutcome.Failed,',
+    "outcome = if (successful.size == targets.size) StrategyOutcome.Success else StrategyOutcome.Failed,",
+    "outcome = if (successful.isNotEmpty()) StrategyOutcome.Success else StrategyOutcome.Failed,",
     1,
 )
 tester = tester.replace(
-    '            details = details,\n        )',
-    '            details = details,\n            successCount = successful.size,\n        )',
+    """            details = details,
+        )""",
+    """            details = details,
+            successCount = successful.size,
+        )""",
     1,
 )
-tester = tester.replace('Probe(target, code in 200..499, elapsedMs)', 'Probe(target, code in 200..399, elapsedMs)', 1)
+tester = tester.replace(
+    "Probe(target, code in 200..499, elapsedMs)",
+    "Probe(target, code in 200..399, elapsedMs)",
+    1,
+)
 tester_path.write_text(tester, encoding="utf-8")
 
 view_model_path = root / "app/src/main/java/com/bariskeser/byedpi/activities/StrategyTestViewModel.kt"
 view_model = view_model_path.read_text(encoding="utf-8")
-old_best = '''    private fun bestIndex(results: List<StrategyResult?>): Int? =
+old_best = """    private fun bestIndex(results: List<StrategyResult?>): Int? =
         results.indices
             .filter { results[it]?.outcome == StrategyOutcome.Success }
-            .minByOrNull { results[it]?.latencyMs ?: Long.MAX_VALUE }'''
-new_best = '''    private fun bestIndex(results: List<StrategyResult?>): Int? =
+            .minByOrNull { results[it]?.latencyMs ?: Long.MAX_VALUE }"""
+new_best = """    private fun bestIndex(results: List<StrategyResult?>): Int? =
         results.indices
             .filter { (results[it]?.successCount ?: 0) > 0 }
             .sortedWith(
                 compareByDescending<Int> { results[it]?.successCount ?: 0 }
                     .thenBy { results[it]?.latencyMs ?: Long.MAX_VALUE }
             )
-            .firstOrNull()'''
+            .firstOrNull()"""
 if old_best not in view_model:
     raise SystemExit("Could not locate best strategy selector in ViewModel")
 view_model = view_model.replace(old_best, new_best, 1)
 view_model_path.write_text(view_model, encoding="utf-8")
 
-# Use near-black surfaces and a vivid violet accent throughout the existing UI.
 colors_path = root / "app/src/main/res/values/colors.xml"
 colors_xml = colors_path.read_text(encoding="utf-8")
 purple_colors = {
@@ -1622,25 +1627,22 @@ purple_colors = {
 for name, value in purple_colors.items():
     pattern = rf'(<color name="{re.escape(name)}">).*?(</color>)'
     colors_xml, count = re.subn(
-        pattern,
-        lambda m, v=value: m.group(1) + v + m.group(2),
-        colors_xml,
-        count=1,
-        flags=re.S,
+        pattern, lambda m, v=value: m.group(1) + v + m.group(2),
+        colors_xml, count=1, flags=re.S,
     )
     if count != 1:
         raise SystemExit(f"Could not set purple theme color {name}")
 colors_path.write_text(colors_xml, encoding="utf-8")
 
-# Replace the old per-service red/blue/cyan labels with the same bright violet.
 main_layout_path = root / "app/src/main/res/layout/activity_main.xml"
 main_layout = main_layout_path.read_text(encoding="utf-8")
-for old in ['#FFFF5555', '#FF8292FF', '#FF55B9F3']:
-    main_layout = main_layout.replace(f'android:textColor="{old}"', 'android:textColor="@color/th_brass"')
+for old_color in ["#FFFF5555", "#FF8292FF", "#FF55B9F3"]:
+    main_layout = main_layout.replace(
+        f'android:textColor="{old_color}"',
+        'android:textColor="@color/th_brass"',
+    )
 main_layout_path.write_text(main_layout, encoding="utf-8")
 
-# Add a restrained breathing glow to the main connection ring. It runs only while
-# the home activity is visible and is cancelled when the activity leaves the screen.
 main_activity_path = root / "app/src/main/java/com/bariskeser/byedpi/activities/MainActivity.kt"
 main_activity = main_activity_path.read_text(encoding="utf-8")
 if "import android.animation.ValueAnimator" not in main_activity:
@@ -1649,14 +1651,15 @@ if "import android.animation.ValueAnimator" not in main_activity:
         "package com.bariskeser.byedpi.activities\n\nimport android.animation.ValueAnimator\n",
         1,
     )
-main_activity = main_activity.replace(
-    "    private lateinit var binding: ActivityMainBinding",
-    "    private lateinit var binding: ActivityMainBinding\n    private var glowAnimator: ValueAnimator? = null",
-    1,
-)
+if "private var glowAnimator: ValueAnimator? = null" not in main_activity:
+    main_activity = main_activity.replace(
+        "    private lateinit var binding: ActivityMainBinding",
+        "    private lateinit var binding: ActivityMainBinding\n    private var glowAnimator: ValueAnimator? = null",
+        1,
+    )
 if "private fun startGlowAnimation()" not in main_activity:
     marker = "    override fun onResume() {"
-    animation_methods = '''    override fun onStart() {
+    animation_methods = """    override fun onStart() {
         super.onStart()
         startGlowAnimation()
     }
@@ -1683,10 +1686,9 @@ if "private fun startGlowAnimation()" not in main_activity:
         }
     }
 
-'''
+"""
     if marker not in main_activity:
         raise SystemExit("Could not locate MainActivity lifecycle insertion point")
     main_activity = main_activity.replace(marker, animation_methods + marker, 1)
 main_activity_path.write_text(main_activity, encoding="utf-8")
-
-print("Applied partial-success strategy ranking, violet theme, and animated connection glow.")
+print("Applied partial strategy ranking, violet theme and animated ring.")
