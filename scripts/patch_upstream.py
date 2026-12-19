@@ -1692,3 +1692,78 @@ if "private fun startGlowAnimation()" not in main_activity:
     main_activity = main_activity.replace(marker, animation_methods + marker, 1)
 main_activity_path.write_text(main_activity, encoding="utf-8")
 print("Applied partial strategy ranking, violet theme and animated ring.")
+
+
+# Replace the narrow experimental list with a broader, documented ByeDPI matrix.
+# Keep the list deterministic so each build tests exactly the same candidates.
+strategy_activity_path = root / "app/src/main/java/com/bariskeser/byedpi/activities/StrategyTestActivity.kt"
+strategy_activity = strategy_activity_path.read_text(encoding="utf-8")
+new_strategy_list = """        private val EXTRA_ARGS = listOf(
+            "--split 1 --disorder 3+s --auto=torst --tlsrec 1+s",
+            "--split 1 --disorder 3+s",
+            "--disorder 1 --auto=torst --tlsrec 3+s",
+            "--tlsrec 3+s --auto=torst --timeout 3",
+            "--split 1+s --tlsrec 3+s",
+            "--split 0+sm --auto=torst --tlsrec 3+s",
+            "--disorder 1 --tlsrec 1+s",
+            "--split 2 --disorder 1 --tlsrec 3+s",
+            "--oob 1 --split 2",
+            "--oob 3+s --auto=torst",
+            "--disoob 3+s --disorder 7",
+            "--fake 1+s --ttl 4 --auto=torst --tlsrec 1+s",
+            "--fake -1 --ttl 8",
+            "--fake -1 --ttl 8 --disorder 1",
+            "--fake -1 --ttl 10",
+            "--fake 1+s --ttl 3 --fake-sni www.google.com --fake-tls-mod rand --auto=torst --tlsrec 1+s",
+            "--mod-http=h,d --split 1 --disorder 3+s --tlsrec 1+s",
+            "--mod-http=h --auto=torst --tlsrec 3+s",
+            "--tlsrec 1+s --auto=torst --timeout 3",
+            "--split 1 --tlsrec 1+s",
+            "--split 2+s --disorder 1+s",
+            "--disorder 1 --auto=torst",
+            "--split 1+s --disorder 3+s --auto=torst",
+            "--fake -1 --ttl 5 --tlsrec 3+s",
+        )"""
+strategy_activity, count = re.subn(
+    r"        private val EXTRA_ARGS = listOf\([\s\S]*?        \)",
+    lambda _: new_strategy_list,
+    strategy_activity,
+    count=1,
+)
+if count != 1:
+    raise SystemExit("Could not replace the old strategy matrix")
+strategy_activity, count = re.subn(
+    r"EXTRA_ARGS\.take\(15\)",
+    "EXTRA_ARGS.take(24)",
+    strategy_activity,
+    count=1,
+)
+if count != 1:
+    raise SystemExit("Could not set the new 24-strategy candidate count")
+strategy_activity_path.write_text(strategy_activity, encoding="utf-8")
+
+# Make the visible test count and explanation match the actual candidate matrix.
+strings_path = root / "app/src/main/res/values/strings.xml"
+strings_xml = strings_path.read_text(encoding="utf-8")
+strings_xml = re.sub(
+    r'(<string name="st_hint">).*?(</string>)',
+    r'\1Проверяются 24 разных варианта ByeDPI. Для каждой стратегии отдельно проверяются YouTube, Discord и Telegram. Лучший вариант определяется по числу доступных сервисов и задержке. Проверка веб-адресов не гарантирует работу видео, UDP и звонков.\2',
+    strings_xml, count=1, flags=re.S,
+)
+strings_xml = re.sub(
+    r'(<string name="st_start">).*?(</string>)',
+    r'\1Проверить 24 стратегии\2',
+    strings_xml, count=1, flags=re.S,
+)
+strings_path.write_text(strings_xml, encoding="utf-8")
+
+en_path = root / "app/src/main/res/values-en/strings.xml"
+replace_string(en_path, "st_hint", "Tests 24 different ByeDPI variants. YouTube, Discord and Telegram are checked separately for each strategy. The best candidate is ranked by reachable services and latency. Web endpoint checks do not guarantee video, UDP or calls.")
+replace_string(en_path, "st_start", "Test 24 strategies")
+
+menu_path = root / "app/src/main/res/menu/menu_main.xml"
+menu = menu_path.read_text(encoding="utf-8")
+menu = menu.replace("Автоподбор стратегии (15 вариантов)", "Автоподбор стратегии (24 варианта)")
+menu_path.write_text(menu, encoding="utf-8")
+
+print("Replaced the old 15-entry list with 24 varied ByeDPI candidates.")
