@@ -567,7 +567,7 @@ diagnostics_method = '''    private fun runConnectionDiagnostics() {
             val results = ConnectionDiagnostics.check(port)
             val summary = results.joinToString(" · ") { result ->
                 val state = if (result.reachable) "OK" else "НЕТ"
-                "\${result.name}: $state (\${result.detail})"
+                result.name + ": " + state + " (" + result.detail + ")"
             }
             Toast.makeText(
                 this@MainActivity,
