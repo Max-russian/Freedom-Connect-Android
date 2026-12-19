@@ -1,84 +1,60 @@
 name: Freedom Connect Android
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "zapretdroid-core-rebuild"]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: freedom-connect-android-${{ github.ref }}
+  group: freedom-connect-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 45
     env:
-      UPSTREAM_REPOSITORY: Derigava/tg-ws-proxy-android
-      UPSTREAM_COMMIT: d1f577e5cc54c7bdafaafdf229a1e5e2558b8b2d
-      APP_VERSION_CODE: "10204"
-      APP_VERSION_NAME: "1.2.4"
+      ZAPRET_COMMIT: 68e90ec7857a37e7777e33d19660539b1cb39822
+      APP_VERSION_CODE: "10205"
+      APP_VERSION_NAME: "1.2.5"
     steps:
       - name: Checkout Freedom Connect
         uses: actions/checkout@v4
-
-      - name: Set up Java 21
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "21"
-
-      - name: Set up Python 3.13
+          java-version: "17"
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
-
+          python-version: "3.12"
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
           packages: "platform-tools"
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-
-      - name: Fetch pinned Android implementation
+      - name: Fetch pinned ZapretDroid engine
         run: |
-          git clone --no-checkout https://github.com/${UPSTREAM_REPOSITORY}.git build-source
-          git -C build-source checkout "${UPSTREAM_COMMIT}"
-          test "$(git -C build-source rev-parse HEAD)" = "${UPSTREAM_COMMIT}"
-          git -C build-source submodule update --init --recursive
-
-      - name: Apply Freedom Connect branding
-        run: python3 scripts/patch_upstream.py build-source
-
-      - name: Install Android SDK, NDK and CMake
-        run: |
-          yes | sdkmanager --licenses
-          sdkmanager "platforms;android-35" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
-
-      - name: Verify pinned upstream snapshots and run Python tests
-        working-directory: build-source
-        run: |
-          python -m pip install -r scripts/requirements-test.txt
-          python scripts/sync_upstream.py --check
-          python scripts/sync_byebyedpi.py --check
-          python scripts/run_python_tests.py
-
-      - name: Run Kotlin tests and build Freedom Connect APK
+          git clone --no-checkout https://github.com/ezxidze/ZapretDroid.git build-source
+          git -C build-source checkout "$ZAPRET_COMMIT"
+          test "$(git -C build-source rev-parse HEAD)" = "$ZAPRET_COMMIT"
+      - name: Apply Freedom Connect fixes and design
+        run: python3 scripts/patch_zapretdroid.py build-source
+      - name: Build APK
         working-directory: build-source
         run: |
           chmod +x gradlew
-          ./gradlew :dpi-runtime:testDebugUnitTest :app:testArm64DebugUnitTest :app:assembleArm64Debug \
-            -PappVersionCode="${APP_VERSION_CODE}" \
-            -PappVersionName="${APP_VERSION_NAME}" \
-            -PappUpdatesEnabled=false --stacktrace
-
-      - name: Upload installable ARM64 APK
+          ./gradlew --no-daemon :app:assembleDebug \
+            -PappVersionCode="$APP_VERSION_CODE" \
+            -PappVersionName="$APP_VERSION_NAME" --stacktrace
+      - name: Upload Freedom Connect APK
         uses: actions/upload-artifact@v4
         with:
-          name: Freedom-Connect-Android-ARM64
-          path: build-source/app/build/outputs/apk/arm64/debug/*.apk
+          name: Freedom-Connect-1.2.5-ARM64-Universal
+          path: build-source/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
