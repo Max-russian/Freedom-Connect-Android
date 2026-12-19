@@ -183,10 +183,10 @@ array_values = {
 }
 for name, values in array_values.items():
     pattern = rf'(<array name="{re.escape(name)}">).*?(</array>)'
-    body = "\\n".join(f"        <item>{value}</item>" for value in values)
+    body = "\n".join(f"        <item>{value}</item>" for value in values)
     arrays_xml, count = re.subn(
         pattern,
-        lambda m: m.group(1) + "\\n" + body + "\\n    " + m.group(2),
+        lambda m: m.group(1) + "\n" + body + "\n    " + m.group(2),
         arrays_xml,
         count=1,
         flags=re.S,
