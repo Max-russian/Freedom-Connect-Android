@@ -299,4 +299,138 @@ network will work. Results depend on the ISP, destination, DNS, and Android devi
     encoding="utf-8",
 )
 
+
+
+# Remove Turkey-specific ISP presets; the short auto-tester uses general candidates.
+settings_path = root / "app/src/main/res/xml/main_settings.xml"
+settings_xml = settings_path.read_text(encoding="utf-8")
+settings_xml, count = re.subn(
+    r'''        <DropDownPreference
+            android:key="turkey_preset".*?        </DropDownPreference>
+
+''',
+    "",
+    settings_xml,
+    count=1,
+    flags=re.S,
+)
+if count != 1:
+    raise SystemExit("Could not remove region-specific Turkey preset")
+settings_path.write_text(settings_xml, encoding="utf-8")
+
+# Convert the split-tunnel screen from an exclusion list to an allowlist:
+# only the selected apps (Discord, YouTube, Telegram by default) enter the VPN.
+split_utils_path = root / "app/src/main/java/com/bariskeser/byedpi/utility/SplitTunnelUtils.kt"
+split_utils = split_utils_path.read_text(encoding="utf-8")
+split_utils = split_utils.replace("SPLIT_EXCLUDED_APPS_KEY", "SPLIT_INCLUDED_APPS_KEY")
+split_utils = split_utils.replace("split_excluded_apps", "split_included_apps")
+split_utils = split_utils.replace("apps that bypass the VPN", "apps routed through the VPN")
+split_utils = split_utils.replace("getSplitExcludedApps", "getSplitIncludedApps")
+split_utils = split_utils.replace("setSplitExcludedApps", "setSplitIncludedApps")
+split_utils = split_utils.replace("excluded package set", "included package set")
+split_utils = split_utils.replace("excluded package set", "included package set")
+split_utils_path.write_text(split_utils, encoding="utf-8")
+
+select_path = root / "app/src/main/java/com/bariskeser/byedpi/activities/AppSelectActivity.kt"
+select = select_path.read_text(encoding="utf-8")
+select = select.replace("getSplitExcludedApps", "getSplitIncludedApps")
+select = select.replace("setSplitExcludedApps", "setSplitIncludedApps")
+select = select.replace("excludedPackages", "includedPackages")
+select = select.replace("val excluded: Boolean", "val included: Boolean")
+select = select.replace("if (excluded)", "if (included)")
+select = select.replace("toggle.isChecked = app.packageName in includedPackages", "toggle.isChecked = app.packageName in includedPackages")
+select = select.replace(
+    "includedPackages = getPreferences().getSplitIncludedApps()",
+    '''val preferences = getPreferences()
+        if (!preferences.contains("split_included_apps")) {
+            preferences.setSplitIncludedApps(
+                setOf("com.discord", "com.google.android.youtube", "org.telegram.messenger")
+            )
+        }
+        includedPackages = preferences.getSplitIncludedApps()''',
+    1,
+)
+select_path.write_text(select, encoding="utf-8")
+
+# Update the VPN Builder to use an allowlist rather than a denylist.
+vpn_service_path = root / "app/src/main/java/com/bariskeser/byedpi/services/ByeDpiVpnService.kt"
+vpn_service = vpn_service_path.read_text(encoding="utf-8")
+old_builder = '''        builder.addDisallowedApplication(applicationContext.packageName)
+
+        for (pkg in getPreferences().getSplitExcludedApps()) {
+            try {
+                builder.addDisallowedApplication(pkg)
+            } catch (e: android.content.pm.PackageManager.NameNotFoundException) {
+                Log.w(TAG, "Excluded app not installed: $pkg")
+            }
+        }
+
+        return builder'''
+new_builder = '''        val includedApps = getPreferences().getSplitIncludedApps()
+        if (includedApps.isEmpty()) {
+            throw IllegalStateException("Выбери приложения, для которых включить обход")
+        }
+
+        var allowedCount = 0
+        for (pkg in includedApps) {
+            if (pkg == applicationContext.packageName) continue
+            try {
+                builder.addAllowedApplication(pkg)
+                allowedCount++
+            } catch (e: android.content.pm.PackageManager.NameNotFoundException) {
+                Log.w(TAG, "Selected app not installed: $pkg")
+            }
+        }
+
+        if (allowedCount == 0) {
+            throw IllegalStateException("Нет выбранных установленных приложений")
+        }
+
+        // Android routes only allowlisted apps through this VPN. All other apps,
+        // including Freedom Connect itself, keep using the normal network.
+        return builder'''
+if old_builder not in vpn_service:
+    raise SystemExit("Could not locate upstream VPN split-tunnel builder")
+vpn_service = vpn_service.replace(old_builder, new_builder, 1)
+vpn_service_path.write_text(vpn_service, encoding="utf-8")
+
+# Seed the three requested apps on first launch, so the first connection works
+# without requiring the user to visit the app-selection screen.
+main_activity_path = root / "app/src/main/java/com/bariskeser/byedpi/activities/MainActivity.kt"
+main_activity = main_activity_path.read_text(encoding="utf-8")
+main_activity = main_activity.replace(
+    '''        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        // Registered on every creation''',
+    '''        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        val appPreferences = getPreferences()
+        if (!appPreferences.contains("split_included_apps")) {
+            appPreferences.edit().putStringSet(
+                "split_included_apps",
+                setOf("com.discord", "com.google.android.youtube", "org.telegram.messenger")
+            ).apply()
+        }
+
+        // Registered on every creation''',
+    1,
+)
+main_activity_path.write_text(main_activity, encoding="utf-8")
+
+# Package visibility for the three preselected apps.
+manifest_path = root / "app/src/main/AndroidManifest.xml"
+manifest = manifest_path.read_text(encoding="utf-8")
+if 'android:name="com.discord"' not in manifest:
+    manifest = manifest.replace(
+        '''    </queries>''',
+        '''        <package android:name="com.discord" />
+        <package android:name="com.google.android.youtube" />
+        <package android:name="org.telegram.messenger" />
+    </queries>''',
+        1,
+    )
+manifest_path.write_text(manifest, encoding="utf-8")
+
 print("Patched ByeDPI v0.17.3 source for Freedom Connect.")
