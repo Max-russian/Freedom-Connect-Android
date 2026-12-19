@@ -377,7 +377,7 @@ menu = menu.replace(
     '''    <item
         android:id="@+id/action_strategy_test"
         android:orderInCategory="2"
-        android:title="Автоподбор стратегии (5 сек)"
+        android:title="Автоподбор стратегии (15 вариантов)"
         app:showAsAction="never" />
 
     <item
@@ -418,14 +418,14 @@ BarisKeser-ByeDPI project and its ByeDPI v0.17.3 native engine.
 - Local SOCKS5 DPI engine; no remote VPN server.
 - Android VpnService + hev-socks5-tunnel.
 - Per-app tunnel exclusions.
-- Automatic strategy testing with three candidates and short timeouts (target: about five seconds).
+- Automatic strategy testing with 15 documented ByeDPI candidates and bounded connection checks.
 - Debug APK is built by the Freedom Connect GitHub Actions workflow.
 
 The upstream project, original authorship, and GPL-3.0 license are retained:
 https://github.com/barkeser2002/BarisKeser-ByeDPI
 
-The five-second test is a bounded strategy probe, not a guarantee that every app or
-network will work. Results depend on the ISP, destination, DNS, and Android device.
+The strategy test is a bounded proxy probe, not a guarantee that every app or
+network will work. Results depend on the ISP, destination, DNS, Android device, and app protocol.
 """,
     encoding="utf-8",
 )
