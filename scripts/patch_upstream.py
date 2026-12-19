@@ -30,10 +30,10 @@ replace_once("app/build.gradle.kts",
              'applicationId = "com.freedomconnect.app"')
 replace_once("app/build.gradle.kts",
              'orElse("10200")',
-             'orElse("10203")')
+             'orElse("10204")')
 replace_once("app/build.gradle.kts",
              'orElse("1.2.0")',
-             'orElse("1.2.3")')
+             'orElse("1.2.4")')
 replace_once("settings.gradle.kts",
              'rootProject.name = "TgWsProxy"',
              'rootProject.name = "FreedomConnect"')
@@ -188,27 +188,9 @@ replace_string("app/src/main/res/values-ru/strings.xml", "help_ws_pool_text", "Ð
 
 # Modern rounded Material surfaces, while preserving the black/violet palette.
 brand_components = "app/src/main/java/com/amurcanov/tgwsproxy/ui/BrandComponents.kt"
-replace_once(brand_components, "import androidx.compose.foundation.layout.width", "import androidx.compose.foundation.layout.width\nimport androidx.compose.foundation.shape.RoundedCornerShape")
-replace_once(brand_components, "shape = RectangleShape", "shape = RoundedCornerShape(16.dp)")
-replace_once(brand_components, "shape = RectangleShape", "shape = RoundedCornerShape(16.dp)")
 replace_once(brand_components, "shape = RectangleShape", "shape = RoundedCornerShape(20.dp)")
 
-theme_shapes = """private val BrandShapes = Shapes(
-    extraSmall = RoundedCornerShape(0.dp),
-    small = RoundedCornerShape(0.dp),
-    medium = RoundedCornerShape(0.dp),
-    large = RoundedCornerShape(0.dp),
-    extraLarge = RoundedCornerShape(0.dp),
-)"""
-replace_once(theme, theme_shapes, """private val BrandShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(24.dp),
-)""")
-
-controls = "app/src/main/java/com/amurcanov/tgwsproxy/ui/DualModuleControls.kt"
+# Material shape tokens were rounded in the initial branding patch.\n\ncontrols = "app/src/main/java/com/amurcanov/tgwsproxy/ui/DualModuleControls.kt"
 replace_once(controls, "import androidx.compose.foundation.background", "import androidx.compose.foundation.background\nimport androidx.compose.ui.draw.clip\nimport androidx.compose.foundation.shape.RoundedCornerShape")
 replace_once(controls,
 """    Row(Modifier.fillMaxWidth().toggleable(value = checked, role = Role.Checkbox, onValueChange = onChecked).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {""",
