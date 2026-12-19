@@ -63,13 +63,13 @@ for resource, label in (
     target = root / resource
     data = target.read_text(encoding="utf-8")
     if 'name="home_select_all"' not in data:
-        data = data.replace("</resources>", f'    <string name="home_select_all">{label}</string>\\n</resources>')
+        data = data.replace("</resources>", f'    <string name="home_select_all">{label}</string>\n</resources>')
         target.write_text(data, encoding="utf-8")
 
 controls = "app/src/main/java/com/amurcanov/tgwsproxy/ui/DualModuleControls.kt"
 replace_once(controls,
              '        ServiceRow(stringResource(R.string.home_discord), stringResource(R.string.home_vpn_subtitle), stringResource(R.string.home_vpn), selection.discord) { onSelectionChange(selection.copy(discord = it)) }',
-             '        ServiceRow(stringResource(R.string.home_discord), stringResource(R.string.home_vpn_subtitle), stringResource(R.string.home_vpn), selection.discord) { onSelectionChange(selection.copy(discord = it)) }\\n        if (!selection.telegram || !selection.youtube || !selection.discord) {\\n            BrandOutlineButton(\\n                text = stringResource(R.string.home_select_all),\\n                onClick = { onSelectionChange(ServiceSelection(telegram = true, youtube = true, discord = true)) },\\n                modifier = Modifier.padding(top = 4.dp)\\n            )\\n        }')
+             '        ServiceRow(stringResource(R.string.home_discord), stringResource(R.string.home_vpn_subtitle), stringResource(R.string.home_vpn), selection.discord) { onSelectionChange(selection.copy(discord = it)) }\n        if (!selection.telegram || !selection.youtube || !selection.discord) {\n            BrandOutlineButton(\n                text = stringResource(R.string.home_select_all),\n                onClick = { onSelectionChange(ServiceSelection(telegram = true, youtube = true, discord = true)) },\n                modifier = Modifier.padding(top = 4.dp)\n            )\n        }')
 
 # Black + vivid violet brand palette, while retaining the upstream accessible typography.
 theme = "app/src/main/java/com/amurcanov/tgwsproxy/ui/Theme.kt"
