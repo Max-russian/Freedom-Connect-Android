@@ -27,8 +27,8 @@ replace("app/build.gradle",
 '''        applicationId "com.freedomconnect.app"
         minSdk 21
         targetSdk 34
-        versionCode 10205
-        versionName "1.2.5"''')
+        versionCode 10206
+        versionName "1.2.6"''')
 
 replace("app/src/main/AndroidManifest.xml",
 '''        android:label="@string/app_name"''',
@@ -143,6 +143,16 @@ mipmap.mkdir(parents=True, exist_ok=True)
 
 drawable = root / "app/src/main/res/drawable"
 drawable.mkdir(parents=True, exist_ok=True)
+# The manifest uses @drawable/ic_launcher, so update that resource as well.
+(drawable / "ic_launcher.xml").write_text("""<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#0B0D18" android:strokeColor="#8B5CF6" android:strokeWidth="3" android:pathData="M54,6 L91,21 L91,49 C91,72 76,91 54,103 C32,91 17,72 17,49 L17,21 Z"/>
+    <path android:fillColor="#8B5CF6" android:pathData="M34,30 L76,30 L76,41 L47,41 L47,50 L69,50 L69,61 L47,61 L47,79 L34,79 Z"/>
+    <path android:fillColor="#22D3EE" android:pathData="M18,70 C38,89 69,83 91,53 L95,58 C75,93 39,101 15,76 Z"/>
+    <path android:fillColor="#C4B5FD" android:pathData="M76,30 L84,30 L76,38 Z"/>
+</vector>
+""", encoding="utf-8")
 (drawable / "fc_hero_background.xml").write_text("""<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
     <gradient android:angle="0" android:startColor="#1B1732" android:centerColor="#151B2C" android:endColor="#101827" />
