@@ -31,13 +31,15 @@ jobs:
       - name: Install Android SDK, NDK and CMake
         run: |
           yes | sdkmanager --licenses
-          sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;26.1.10909125" "cmake;3.22.1"
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
 
-      - name: Fetch upstream no-root DPI engine and tunnel
+      - name: Fetch ByeDPI v0.17.3 Android source and native submodules
         run: |
-          git clone --depth 1 --recurse-submodules https://github.com/dovecoteescapee/ByeDPIAndroid.git build-source
+          git clone --depth 1 --no-checkout https://github.com/barkeser2002/BarisKeser-ByeDPI.git build-source
+          git -C build-source checkout aa74226cddf89fb0c98963963ccfe46aa80c2eab
+          git -C build-source submodule update --init --recursive
 
-      - name: Apply Freedom Connect branding and diagnostics
+      - name: Apply Freedom Connect branding and five-second strategy test
         run: python3 scripts/patch_upstream.py build-source
 
       - name: Build debug APK
