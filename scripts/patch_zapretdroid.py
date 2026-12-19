@@ -34,12 +34,8 @@ replace("app/src/main/AndroidManifest.xml",
 '''        android:label="@string/app_name"''',
 '''        android:label="@string/app_name"''')
 replace("app/src/main/res/values/strings.xml",
-'''<resources>
-    <string name="app_name">ZapretDroid</string>
-</resources>''',
-'''<resources>
-    <string name="app_name">Freedom Connect</string>
-</resources>''')
+'''    <string name="app_name">ZapretDroid</string>''',
+'''    <string name="app_name">Freedom Connect</string>''')
 
 # A full-route TUN must forward ordinary traffic too. Previously all non-selected
 # TCP/UDP ports were silently discarded, which makes the VPN icon appear while
