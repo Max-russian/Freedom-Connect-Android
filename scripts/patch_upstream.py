@@ -9,8 +9,10 @@ root = Path(sys.argv[1]).resolve()
 def replace_once(path: str, old: str, new: str) -> None:
     target = root / path
     data = target.read_text(encoding="utf-8")
-    if data.count(old) != 1:
-        raise SystemExit(f"Expected exactly one occurrence in {path}: {old!r}; found {data.count(old)}")
+    if old not in data:
+        raise SystemExit(f"Expected text not found in {path}: {old!r}")
+    # Some palette values are shared by the dark and light themes; replace
+    # only the first matching declaration so the intended theme block is changed.
     target.write_text(data.replace(old, new, 1), encoding="utf-8")
 
 def replace_string(path: str, key: str, value: str) -> None:
