@@ -30,10 +30,10 @@ replace_once("app/build.gradle.kts",
              'applicationId = "com.freedomconnect.app"')
 replace_once("app/build.gradle.kts",
              'orElse("10200")',
-             'orElse("10201")')
+             'orElse("10202")')
 replace_once("app/build.gradle.kts",
              'orElse("1.2.0")',
-             'orElse("1.2.1")')
+             'orElse("1.2.2")')
 replace_once("settings.gradle.kts",
              'rootProject.name = "TgWsProxy"',
              'rootProject.name = "FreedomConnect"')
@@ -49,7 +49,7 @@ replace_string("app/src/main/res/values/strings.xml", "app_byline", "LOCAL DPI /
 # Make the first-run path understandable in Russian and keep a one-tap way to
 # enable all requested services, including installations with an old saved mask.
 replace_string("app/src/main/res/values-ru/strings.xml", "apply_in_telegram", "Подключить Telegram")
-replace_string("app/src/main/res/values-ru/home_strings.xml", "home_tg_subtitle", "Отдельный прокси. После запуска нажми «Подключить Telegram».")
+replace_string("app/src/main/res/values-ru/home_strings.xml", "home_tg_subtitle", "Telegram: прямой маршрут и резервные Cloudflare/Worker. Дополнительные домены — в настройках.")
 replace_string("app/src/main/res/values-ru/home_strings.xml", "home_vpn_subtitle", "Работает через VPN Freedom Connect. Другой VPN нужно отключить.")
 replace_string("app/src/main/res/values-ru/home_strings.xml", "home_vpn_selection_warning", "YouTube и Discord работают через системный VPN. Отключи другой VPN перед запуском.")
 replace_string("app/src/main/res/values/strings.xml", "apply_in_telegram", "Connect Telegram")
@@ -170,5 +170,76 @@ if "fun selectAllServicesEnablesTelegramYouTubeAndDiscord()" not in test_data:
         raise SystemExit("Unexpected test file ending")
     test_data = test_data[:-1] + bulk_test + "}\n"
     controls_test.write_text(test_data, encoding="utf-8")
+
+
+# Faster DPI strategy scan: keep the full candidate set, but avoid waiting four
+# seconds on every dead endpoint. Probes still run in parallel per candidate.
+tester = "app/src/main/java/com/amurcanov/tgwsproxy/dpi/DpiStrategyTester.kt"
+replace_once(tester, "connection.connectTimeout = 4_000", "connection.connectTimeout = 1_800")
+replace_once(tester, "connection.readTimeout = 4_000", "connection.readTimeout = 1_800")
+
+# Telegram fallback pools: allow up to eight parallel WS connections and make
+# comma-separated Cloudflare/Worker endpoint lists explicit in the UI.
+advanced = "app/src/main/java/com/amurcanov/tgwsproxy/ui/AdvancedSettingsTab.kt"
+replace_once(advanced, "options = listOf(2, 4, 6).map", "options = listOf(2, 4, 6, 8).map")
+replace_string("app/src/main/res/values-ru/strings.xml", "cf_proxy_domains_hint", "Добавь несколько доменов через запятую. Пусто — общий список.")
+replace_string("app/src/main/res/values-ru/strings.xml", "cf_worker_domains_hint", "Добавь несколько доменов Worker через запятую. Они проверяются до CF-прокси и прямого подключения.")
+replace_string("app/src/main/res/values-ru/strings.xml", "help_ws_pool_text", "Число параллельных WebSocket-соединений. Обычно хватает 2–4; попробуй 6–8 при медленной загрузке медиа, если сеть выдерживает дополнительную нагрузку.")
+
+# Modern rounded Material surfaces, while preserving the black/violet palette.
+brand_components = "app/src/main/java/com/amurcanov/tgwsproxy/ui/BrandComponents.kt"
+replace_once(brand_components, "import androidx.compose.foundation.layout.width", "import androidx.compose.foundation.layout.width\nimport androidx.compose.foundation.shape.RoundedCornerShape")
+replace_once(brand_components, "shape = RectangleShape", "shape = RoundedCornerShape(16.dp)")
+replace_once(brand_components, "shape = RectangleShape", "shape = RoundedCornerShape(16.dp)")
+replace_once(brand_components, "shape = RectangleShape", "shape = RoundedCornerShape(20.dp)")
+
+theme_shapes = """private val BrandShapes = Shapes(
+    extraSmall = RoundedCornerShape(0.dp),
+    small = RoundedCornerShape(0.dp),
+    medium = RoundedCornerShape(0.dp),
+    large = RoundedCornerShape(0.dp),
+    extraLarge = RoundedCornerShape(0.dp),
+)"""
+replace_once(theme, theme_shapes, """private val BrandShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(24.dp),
+)""")
+
+controls = "app/src/main/java/com/amurcanov/tgwsproxy/ui/DualModuleControls.kt"
+replace_once(controls, "import androidx.compose.foundation.background", "import androidx.compose.foundation.background\nimport androidx.compose.ui.draw.clip\nimport androidx.compose.foundation.shape.RoundedCornerShape")
+replace_once(controls,
+"""    Row(Modifier.fillMaxWidth().toggleable(value = checked, role = Role.Checkbox, onValueChange = onChecked).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {""",
+"""    Row(
+        Modifier.fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(Brand.surface)
+            .border(1.dp, if (checked) Brand.accent else Brand.line, RoundedCornerShape(14.dp))
+            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onChecked)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {""")
+replace_once(controls,
+"""        MonoLabel(tag)
+    }
+}""",
+"""        Box(Modifier.background(Brand.raised, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 6.dp)) {
+            MonoLabel(tag)
+        }
+    }
+}""")
+replace_once(controls,
+"""        Row(Modifier.fillMaxWidth().padding(vertical = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {""",
+"""        Row(
+            Modifier.fillMaxWidth().padding(vertical = 16.dp)
+                .clip(RoundedCornerShape(16.dp)).background(Brand.raised)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(20.dp)
+        ) {""")
 
 print("Freedom Connect branding, onboarding controls and service-selection tests applied to the pinned dual-module Android source.")
