@@ -503,8 +503,8 @@ internal object ConnectionDiagnostics {
             val proxy = Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", port))
             connection = URL(target.url).openConnection(proxy) as HttpURLConnection
             connection.requestMethod = "GET"
-            connection.connectTimeout = 4_500
-            connection.readTimeout = 4_500
+            connection.connectTimeout = 2_500
+            connection.readTimeout = 2_500
             connection.instanceFollowRedirects = true
             connection.useCaches = false
             val code = connection.responseCode
